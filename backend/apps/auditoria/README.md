@@ -36,3 +36,25 @@ colector de Django **no** están bloqueados; no hay triggers ni permisos de base
 `SELECT` extra que descarta un `pk` ya usado ocurre solo si la instancia trae `pk`
 explícito, no en un alta normal. Probado en SQLite en memoria: la concurrencia es de
 T017 y PostgreSQL no se ejecutó.
+
+## Consulta del API real (#156)
+
+`HistorialPracticaView` expone `GET /api/v1/practicas/{practica_id}/historial/`
+para la vista posterior de Dirección. La ruta global se registra aparte con Jaime;
+`tests/integration/test_historial_api.py` usa una ruta de prueba en su propio módulo
+para no modificar `config/urls.py`.
+
+La vista exige JWT y una cuenta guardada y activa. La práctica se busca con
+`practicas_visibles_para` y se comprueba con `PermitirPracticaVisible`; no hay
+selector `X-Rol`. Una práctica ajena y una inexistente producen exactamente el mismo
+404 `no_encontrado`. Sin actor válido la respuesta es 401 `no_autenticado`.
+
+La respuesta exitosa usa el envelope habitual y `data` es una lista ordenada por
+`pk`, que puede estar vacía. Cada evento contiene `estado_anterior`,
+`estado_anterior_display`, `estado_nuevo`, `estado_nuevo_display`, `autor`, `fecha`
+y `motivo`. El estado anterior del evento inicial conserva `null`; su texto visible
+es una cadena vacía. `autor` es el nombre guardado del usuario, no un actor de demo.
+
+El DTO y los errores 200/401/404 se documentan con `drf-spectacular` en
+`apps/auditoria/api.py`. Solo existe `get`: otros métodos responden 405 y ninguna
+consulta crea, modifica o elimina historial, prácticas o usuarios.
