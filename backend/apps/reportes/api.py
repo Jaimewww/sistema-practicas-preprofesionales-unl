@@ -114,6 +114,12 @@ class EvidenciaReporteSerializer(serializers.Serializer):
 
     id = serializers.IntegerField()
     version = serializers.IntegerField()
+    autor_id = serializers.IntegerField()
+    # Texto y no enum: con las mismas opciones que ``estado`` drf-spectacular
+    # renombraría ``ReporteSemanalEstadoEnum`` por un hash (contrato publicado).
+    estado_revision = serializers.CharField(
+        help_text="Estado de revisión de la versión: en_revision, validado o devuelto."
+    )
     nombre = serializers.CharField()
     tamano_bytes = serializers.IntegerField()
     subida_en = serializers.DateTimeField()
@@ -177,6 +183,8 @@ def detalle_de(reporte):
             {
                 "id": evidencia.pk,
                 "version": evidencia.version,
+                "autor_id": evidencia.autor_id,
+                "estado_revision": evidencia.estado_revision,
                 "nombre": evidencia.nombre,
                 "tamano_bytes": evidencia.tamano_bytes,
                 "subida_en": evidencia.subida_en,

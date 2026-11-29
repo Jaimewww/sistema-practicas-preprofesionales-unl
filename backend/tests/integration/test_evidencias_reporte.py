@@ -44,6 +44,7 @@ from apps.usuarios.models import Usuario
 
 REPORTES = "/api/v1/practicas/{}/reportes/"
 DEVOLVER = "/api/v1/reportes/{}/devolver/"
+VALIDAR = "/api/v1/reportes/{}/validar/"
 REENVIAR = "/api/v1/reportes/{}/reenviar/"
 DETALLE = "/api/v1/reportes/{}/"
 DESCARGA = "/api/v1/reportes/{}/evidencias/{}/"
@@ -73,7 +74,16 @@ CAMPOS_DETALLE = {
     "evidencias",
     "devoluciones",
 }
-CAMPOS_EVIDENCIA = {"id", "version", "nombre", "tamano_bytes", "subida_en", "descarga"}
+CAMPOS_EVIDENCIA = {
+    "id",
+    "version",
+    "autor_id",
+    "estado_revision",
+    "nombre",
+    "tamano_bytes",
+    "subida_en",
+    "descarga",
+}
 
 
 def pdf(nombre="semana-1.pdf", contenido=PDF):
@@ -494,7 +504,7 @@ class ReenvioConEvidenciasTests(EvidenciasFixturesMixin, TestCase):
             tuple(ReporteSemanal.objects.values_list("pk", "estado")),
             tuple(
                 EvidenciaReporte.objects.order_by("pk").values_list(
-                    "pk", "version", "nombre", "archivo"
+                    "pk", "version", "nombre", "archivo", "autor_id", "estado_revision"
                 )
             ),
             tuple(
@@ -693,6 +703,46 @@ class ListaYDetalleTests(EvidenciasFixturesMixin, TestCase):
         self.assertTrue(data["devoluciones"][0]["fecha"])
         # Sin URL pública: ninguna ruta de almacenamiento sale en la respuesta.
         self.assertNotIn("reportes_evidencias", str(data))
+
+    def autores_y_estados(self, reporte):
+        data = self.cliente(self.estudiante).get(DETALLE.format(reporte.pk)).json()[
+            "data"
+        ]
+        return [
+            (e["version"], e["nombre"], e["autor_id"], e["estado_revision"])
+            for e in sorted(data["evidencias"], key=lambda fila: fila["id"])
+        ]
+
+    def test_al_reenviar_cada_version_conserva_su_autor_y_su_estado(self):
+        reporte = self.entregar_dos_versiones()
+
+        en_revision = ReporteSemanal.Estado.EN_REVISION
+        devuelto = ReporteSemanal.Estado.DEVUELTO
+        self.assertEqual(
+            self.autores_y_estados(reporte),
+            [
+                (1, "v1.pdf", self.estudiante.pk, devuelto),
+                (2, "v2a.pdf", self.estudiante.pk, en_revision),
+                (2, "v2b.pdf", self.estudiante.pk, en_revision),
+            ],
+        )
+
+    def test_validar_tras_el_reenvio_solo_cambia_la_version_vigente(self):
+        reporte = self.entregar_dos_versiones()
+
+        respuesta = self.cliente(self.tutor).post(VALIDAR.format(reporte.pk))
+
+        self.assertEqual(respuesta.status_code, 200)
+        devuelto = ReporteSemanal.Estado.DEVUELTO
+        validado = ReporteSemanal.Estado.VALIDADO
+        self.assertEqual(
+            self.autores_y_estados(reporte),
+            [
+                (1, "v1.pdf", self.estudiante.pk, devuelto),
+                (2, "v2a.pdf", self.estudiante.pk, validado),
+                (2, "v2b.pdf", self.estudiante.pk, validado),
+            ],
+        )
 
     def test_el_detalle_ampliado_trae_actividades_versiones_e_historial(self):
         reporte = self.entregar_dos_versiones()

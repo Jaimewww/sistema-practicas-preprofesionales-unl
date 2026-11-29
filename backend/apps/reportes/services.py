@@ -283,8 +283,9 @@ def _decidir_evidencias(reporte):
     Las versiones anteriores conservan su estado de revisión (data-model
     §Evidencia); un reporte sin evidencias no actualiza nada.
     """
-    vigente = reporte.evidencias.aggregate(mayor=Max("version"))["mayor"]
-    reporte.evidencias.filter(version=vigente).update(estado_revision=reporte.estado)
+    reporte.evidencias.filter(version=version_actual(reporte)).update(
+        estado_revision=reporte.estado
+    )
 
 
 def _exigir_observacion(observacion):
