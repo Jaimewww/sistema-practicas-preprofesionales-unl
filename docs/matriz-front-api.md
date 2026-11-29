@@ -26,7 +26,7 @@ Cruce de cada pantalla de [`mapa-pantallas.md`](mapa-pantallas.md) con el endpoi
 | E2 Plan, E3 | Ver y enviar el plan | `GET/POST /api/v1/practicas/<id>/plan/` | PR #129 |
 | E2 Informe, E6 | Ver y enviar el informe final | `…/informe-final/` | FALTA |
 | E4 | Crear reporte semanal | `POST /api/v1/practicas/<id>/reportes/` | D (JSON legado); PR #157 suma `multipart/form-data` con `actividades` y `evidencias` (uno o más PDF ≤ 5 MB, RNF-05) |
-| E5 | Detalle del reporte con observación | `GET /api/v1/reportes/<id>/` | PR #157 (`devolucion` legada más `actividades`, `version`, `evidencias` con su ruta `descarga` y el historial `devoluciones`) |
+| E5 | Detalle del reporte con observación | `GET /api/v1/reportes/<id>/` | PR #157 (`devolucion` legada más `actividades`, `version`, `evidencias` con su `autor_id`, su `estado_revision` y su ruta `descarga`, y el historial `devoluciones`) |
 | E5 | Descargar evidencia PDF | `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/` (`application/pdf` adjunto; sin URL pública; fuera de alcance o archivo ausente, el mismo 404) | PR #157 |
 | E5 | Reenviar reporte devuelto | `POST /api/v1/reportes/<id>/reenviar/` | D (#125, sin cuerpo); PR #157 suma `multipart/form-data` con `evidencias` como la versión siguiente |
 | T1 | Cola de pendientes | `GET /api/v1/pendientes/` | D (#123, solo reportes de prácticas en curso) |

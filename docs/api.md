@@ -75,7 +75,7 @@ Cada aporte entrega **una funcionalidad nueva** con: endpoint, tests (test-first
 | 2 — **Validaciones** (Ivett; reportes reales: Jaime, #122) | Validar o devolver planes/reportes/informes con observación (RF-03, RF-04) | Demo: `PATCH /prototipo/api/v1/pendientes/<clave>/` (§6). **Real para reportes semanales desde #122, ver §5.1**: `GET /api/v1/pendientes/` · `POST /api/v1/reportes/<id>/validar/` · `POST /api/v1/reportes/<id>/devolver/`. **Real para planes desde S8, ver §5.4**: `POST /api/v1/planes/<id>/aprobar/` · `…/devolver/`. Informes siguen solo en el demo | T2 (Revisar): muestra bajo el formulario el JSON de la respuesta; sin observación → `422` en el demo, `400` en la API real · **implementado (#60)**, ver §6 |
 | 3 — **Alertas y cierre** (Melissa) | Alertas activas del actor (RF-07) y cierre con guard (RF-09) | `GET /prototipo/api/v1/alertas/` · `POST /prototipo/api/v1/practicas/<id>/cierre/` | C2 (Alertas): contador del badge; C4 (Cerrar): el guard responde qué falta |
 | 4 — **Historial y legalización** (Doménica) | Historial inalterable (RF-10, HU-09) y marcaje de anexos (RF-04) | `GET /prototipo/api/v1/practicas/<id>/historial/` · `POST /prototipo/api/v1/anexos/<id>/legalizacion/` | D2 (detalle del director): pestaña de historial; S2 (Secretaría) · **implementado (#62), ver §9** |
-| 5 — **Reportes semanales** (Alejandro, #64) | Registrar horas por semana (RF-02, RF-15). Evidencias PDF (RNF-05) y versiones: **pendientes**. **Real desde #101 (#78), ver §5**; el demo con evidencias (#67) se retiró | `POST /api/v1/practicas/<id>/reportes/` | E4 (Nuevo reporte semanal) |
+| 5 — **Reportes semanales** (Alejandro, #64) | Registrar horas por semana (RF-02, RF-15). **Real desde #101 (#78), ver §5**; desde C-03 (#157) suma actividades, evidencias PDF privadas y versionadas (RNF-05), lista, detalle ampliado y descarga autenticada (§5, §5.2) | `GET`/`POST /api/v1/practicas/<id>/reportes/` · `GET /api/v1/reportes/<id>/` · `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/` | E4 (Nuevo reporte semanal) |
 
 ## 4. Consulta de prácticas (#101, #78)
 
@@ -89,7 +89,7 @@ Cada aporte entrega **una funcionalidad nueva** con: endpoint, tests (test-first
 
 El contrato queda en `/api/v1/schema/` y `/api/v1/docs/` (Swagger), con 200 y 404 documentados para el detalle; con `DEBUG` apagado ambos exigen un access token (§10). Las rutas de demo equivalentes (lista y detalle con `{"practicas": [...]}`) **se retiraron**.
 
-Leer los reportes de una práctica **no** forma parte todavía de la API real: `POST /api/v1/practicas/<id>/reportes/` (§5) solo registra y un `GET` sobre ella responde `405`; el tutor académico ve su cola de reportes en revisión con `GET /api/v1/pendientes/` (§5.1). La lectura de reportes sigue existiendo solo en el demo (§6–§9) y en los servicios internos, que no son una superficie HTTP.
+Desde C-03 (#157) los reportes de una práctica se leen en la API real con `GET /api/v1/practicas/<id>/reportes/` y `GET /api/v1/reportes/<id>/` (§5, «Lectura de reportes y evidencias»), con el mismo alcance de filas; el tutor académico sigue viendo su cola de reportes en revisión con `GET /api/v1/pendientes/` (§5.1).
 
 ### 4.1 Fecha real de inicio de la práctica (T11, RF-11)
 
@@ -124,7 +124,19 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 
 ## 5. Registro de reportes semanales (#101, #78)
 
-`POST /api/v1/practicas/<id>/reportes/` registra el reporte de una semana con `Content-Type: application/json` y exactamente dos campos: `semana` (entero ≥ 1) y `horas_reportadas` (entero de 1 a 168). Cualquier otro campo —incluidos los que fija el servidor, `estado` y `requiere_revision`— se rechaza con `400` en su clave. La ruta de demo con `multipart/form-data`, `actividades`, `horas` y `evidencias` **se retiró**.
+`POST /api/v1/practicas/<id>/reportes/` registra el reporte de una semana. Admite dos cuerpos:
+
+- **JSON legado** (`Content-Type: application/json`, sin cambios): exactamente dos campos, `semana` (entero ≥ 1) y `horas_reportadas` (entero de 1 a 168). El reporte queda sin actividades ni evidencias.
+- **Multipart** (`multipart/form-data`, C-03, #157): `semana` y `horas_reportadas` con las mismas reglas, más `actividades` (texto obligatorio) y `evidencias` (uno o más archivos en la misma clave). Cada archivo debe ser PDF —extensión `.pdf` y firma `%PDF-`— de hasta 5 MB (RNF-05, ADR 0005): 5 MB exactos se aceptan y un byte más se rechaza. Los PDF se guardan como la versión 1 del reporte, con el estudiante autenticado como autor y estado de revisión `en_revision`.
+
+En los dos cuerpos cualquier otro campo —incluidos los que fija el servidor: `estado`, `requiere_revision`, `autor` o `estado_revision`— se rechaza con `400` en su clave.
+
+```bash
+curl -s -X POST -H 'Authorization: Bearer <access>' \
+  -F semana=3 -F horas_reportadas=12 -F 'actividades=Pruebas del módulo de reportes' \
+  -F evidencias=@semana3.pdf -F evidencias=@anexo.pdf \
+  http://127.0.0.1:8000/api/v1/practicas/1/reportes/
+```
 
 El servidor decide en este orden y no escribe nada hasta el final; la práctica se busca dentro de una transacción con `select_for_update` para que dos envíos simultáneos no se crucen:
 
@@ -136,12 +148,12 @@ El servidor decide en este orden y no escribe nada hasta el final; la práctica 
 | `404` | `no_encontrado` | La práctica no existe **o** es de otro estudiante: respuesta idéntica, sin revelar existencia |
 | `409` | `practica_no_en_curso` | La práctica no está «en curso» (asignada, suspendida, en revisión final, cerrada o cancelada); «en curso» implica plan aprobado |
 | `400` | — (`{campo: [textos]}`) | Cuerpo que no es objeto (`non_field_errors`), campo no admitido, `semana` u `horas_reportadas` < 1, horas > 168, ayudantía > 10 h (Art. 341) |
+| `400` | — (`{campo: [textos]}`) | Solo multipart: `evidencias` ausente o vacía («Adjunte al menos un archivo PDF.»); `actividades` ausente o en blanco («Describa las actividades realizadas en la semana.»); un archivo que no es PDF (««nombre»: solo se admiten archivos PDF.») o que supera 5 MB (««nombre» supera el máximo de 5 MB por archivo.») |
 | `409` | `semana_duplicada` | La semana ya tiene un reporte (también cuando la restricción única de la base atrapa una carrera entre dos envíos) |
 
 - **`requiere_revision`**: `true` cuando `horas_reportadas` > 40 (se identifica para revisión del tutor, spec escenario S5); la ayudantía ≤ 10 h nunca lo activa. Se calcula en el servidor.
-- **Respuesta `201`**: `data` = `{id, practica_id, semana, horas_reportadas, estado, requiere_revision, fecha_registro}`.
-- **Rechazo sin efectos**: ningún error cambia filas ni contadores.
-- **Pendiente (RNF-05)**: la subida de evidencias PDF (≤ 5 MB), los textos de actividades y las versiones del reporte no existen aún en este endpoint; quedan como pendiente explícito (ver [docs/revisiones/cadena-jaime.md](revisiones/cadena-jaime.md), «#101»).
+- **Respuesta `201`**: `data` = `{id, practica_id, semana, horas_reportadas, estado, requiere_revision, fecha_registro}`, la misma para JSON y multipart; las actividades y las evidencias se leen en el detalle.
+- **Rechazo sin efectos**: ningún error cambia filas ni contadores. En multipart todos los PDF se validan antes de escribir y, si una escritura posterior falla, los archivos ya guardados se borran y la transacción revierte las filas: un rechazo no deja filas ni archivos.
 
 ```bash
 curl -s -X POST -H 'Content-Type: application/json' \
@@ -149,9 +161,18 @@ curl -s -X POST -H 'Content-Type: application/json' \
   http://127.0.0.1:8000/api/v1/practicas/1/reportes/   # sin Authorization: Bearer -> 401
 ```
 
+**Lectura de reportes y evidencias (C-03, #157).** Dos lecturas multirrol con el alcance de filas de §4 (`practicas_visibles_para`); sin token responden `401` y fuera de alcance, `404 no_encontrado` idéntico al de un id inexistente:
+
+- `GET /api/v1/practicas/<id>/reportes/` — `200` con la lista de detalles de la práctica, por semana y sin paginar.
+- `GET /api/v1/reportes/<id>/` — `200` con el detalle de un reporte.
+
+Cada detalle trae los campos legados `id`, `semana`, `horas_reportadas`, `estado`, `fecha_registro` y `devolucion` (§5.1), más `actividades` (vacío en el alta JSON), `version` (la vigente: la mayor de sus evidencias, o 1 sin ninguna), `evidencias` de todas las versiones y `devoluciones` (todas las devoluciones `{observacion, autor_id, fecha}`, de la más antigua a la última). Cada evidencia es `{id, version, autor_id, estado_revision, nombre, tamano_bytes, subida_en, descarga}`: `autor_id` es quien subió esa versión y `estado_revision` (`en_revision`, `validado` o `devuelto`) es el de esa versión.
+
+`descarga` es la ruta autenticada `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/`, la única salida del archivo: no hay `MEDIA_URL` ni URL pública. Responde `200` con `Content-Type: application/pdf` como adjunto con el nombre original; sin token, `401 no_autenticado`; y una evidencia de una práctica fuera del alcance, de otro reporte, inexistente o cuyo archivo falta o no se puede leer responden el mismo `404 no_encontrado`.
+
 ### 5.1 Validación del reporte por el tutor académico (#122, RF-03, RF-04)
 
-Tres vistas DRF reales con el envelope de §2, solo para el **tutor académico** con asignación activa (`hasta` nulo) en la práctica del reporte; el staff no evita la regla. Cada decisión registra una `Validacion` con autor y fecha (RF-04) sobre la misma fila del reporte: no hay versiones del reporte.
+Tres vistas DRF reales con el envelope de §2, solo para el **tutor académico** con asignación activa (`hasta` nulo) en la práctica del reporte; el staff no evita la regla. Cada decisión registra una `Validacion` con autor y fecha (RF-04) sobre la misma fila del reporte, y copia la decisión (`validado` o `devuelto`) al `estado_revision` de las evidencias de la versión vigente; las versiones anteriores conservan el suyo y un reporte sin evidencias no cambia ninguna.
 
 - `GET /api/v1/pendientes/` — cola del tutor: reportes `en_revision` de sus prácticas asignadas **en curso** (los de prácticas suspendidas, canceladas o cerradas no aparecen; CU-01 2b), del más reciente al más antiguo. `data` = lista de `{id, practica_id, semana, horas_reportadas, estado}`.
 - `POST /api/v1/reportes/<id>/validar/` — sin cuerpo; deja el reporte «validado» (decisión `aprobado`). No cambia el plan ni el estado de la práctica.
@@ -171,15 +192,19 @@ Ambos `POST` responden `200` con `data` = `{id, practica_id, semana, horas_repor
 
 ### 5.2 Reenvío del reporte devuelto por el estudiante (#124, HU-03)
 
-`POST /api/v1/reportes/<id>/reenviar/` — sin cuerpo; solo el **estudiante** de la práctica del reporte. Vuelve la **misma fila** de «devuelto» a «en revisión» para que el tutor la decida otra vez: el reenvío **solo cambia el estado** (decisión O1 del feature doc). No crea una versión ni una fila nueva (el reporte no tiene `version`), no escribe `Validacion` (reenviar no es validar), no renueva `fecha_registro` y conserva la observación de la devolución. Corregir `semana` u `horas_reportadas` o adjuntar evidencias no forma parte de esta ruta.
+`POST /api/v1/reportes/<id>/reenviar/` — solo el **estudiante** de la práctica del reporte. Vuelve la **misma fila** de «devuelto» a «en revisión» para que el tutor la decida otra vez. No crea una fila de reporte nueva, no escribe `Validacion` (reenviar no es validar), no renueva `fecha_registro` y conserva la observación de la devolución. Corregir `semana` u `horas_reportadas` no forma parte de esta ruta. Admite dos cuerpos:
 
-Responde `200` con `data` = `{id, practica_id, semana, horas_reportadas, estado}`. Primero el permiso, después el estado; un rechazo no escribe nada:
+- **Sin cuerpo** (legado, sin cambios): solo cambia el estado.
+- **Multipart** (`multipart/form-data`, C-03, #157) con `evidencias` (uno o más PDF de hasta 5 MB, mismas reglas que el alta de §5): además guarda los PDFs como la versión siguiente (`version` vigente + 1), con el estudiante como autor y `estado_revision` `en_revision`. Las versiones anteriores, su `autor_id` y su `estado_revision` (por ejemplo `devuelto`) y la observación de la devolución se conservan.
+
+Responde `200` con `data` = `{id, practica_id, semana, horas_reportadas, estado}` en los dos casos. Primero el permiso, después el cuerpo multipart y el estado; un rechazo no escribe filas ni archivos:
 
 | Respuesta | `errors.code` | Cuándo |
 | --- | --- | --- |
 | `401` | `no_autenticado` | Sin actor autenticado, o actor inactivo o no guardado |
 | `403` | `permiso_denegado` | El actor no es estudiante |
 | `404` | `no_encontrado` | El reporte no existe **o** es de otro estudiante: respuesta idéntica, sin revelar existencia |
+| `400` | — (`{campo: [textos]}`) | Solo multipart: `evidencias` ausente o vacía («Adjunte al menos un archivo PDF.»), o un archivo que no es PDF o supera 5 MB |
 | `409` | `practica_no_en_curso` | La práctica del reporte no está «en curso» (suspendida, cancelada, cerrada…; CU-01 2b) |
 | `409` | `reporte_no_devuelto` | El reporte no está «devuelto»: solo se reenvía después de una devolución |
 

@@ -130,8 +130,12 @@ Las evidencias PDF (RNF-05) llegan por el alta multipart: ver «Evidencias PDF»
 `EvidenciaReporte` guarda cada PDF privado de una entrega del reporte: `reporte` (FK
 `PROTECT`, `reporte.evidencias`), `version`, `archivo` en
 `reportes_evidencias/practica-<id>/<uuid>.pdf` (el nombre del cliente no llega al
-disco), `nombre` original, `tamano_bytes` y `subida_en`. La API nunca actualiza ni
-borra estas filas.
+disco), `nombre` original, `tamano_bytes`, `subida_en`, `autor` (FK al usuario,
+`PROTECT`: quien subió la versión, siempre el actor guardado que fija el servidor,
+nunca el cliente) y `estado_revision` (opciones de `ReporteSemanal.Estado`, nace
+`en_revision`). La API nunca borra estas filas; solo la decisión del tutor
+(`validar_reporte`/`devolver_reporte`) actualiza `estado_revision` de las
+evidencias de la versión vigente, y las versiones anteriores conservan el suyo.
 
 | Momento | Cuerpo | Efecto |
 | --- | --- | --- |
@@ -150,7 +154,8 @@ archivos.
 
 La versión vigente de un reporte (`version_actual`) es la mayor de sus evidencias, o
 1 si no tiene ninguna. El detalle y la lista publican `actividades`, `version`,
-`evidencias` (`id`, `version`, `nombre`, `tamano_bytes`, `subida_en`, `descarga`) y
+`evidencias` (`id`, `version`, `autor_id`, `estado_revision`, `nombre`,
+`tamano_bytes`, `subida_en`, `descarga`) y
 `devoluciones` (todas las devoluciones, de la más antigua a la última), además de
 los campos legados. Ambas lecturas precargan evidencias y devoluciones
 (`con_detalle`): el número de consultas no crece con los reportes. `descarga` es la ruta autenticada de la API; no hay `MEDIA_URL`
@@ -200,7 +205,7 @@ El ciclo de validación del estudiante (plan → reporte → validación → hor
 - `GET /api/v1/reportes/{id}/` — lectura del reporte individual con la **observación de su última devolución** (`S6`): cierra el bucle de corrección de HU-03.
 - `POST /api/v1/reportes/{id}/validar/` — marca `validado` y registra la `Validacion(decision=aprobado)`; las horas del reporte ya cuentan para el acumulado.
 - `POST /api/v1/reportes/{id}/devolver/` — marca `devuelto` con `observacion` obligatoria y registra la `Validacion(decision=devuelto)`; el estudiante corrige y reenvía.
-- Reenvío del estudiante: `reenviar_reporte` cambia el estado de la fila existente de `devuelto` a `en_revision` (state-only, sin campo version — el data-model no lo define para reportes): con la práctica fuera de `en_curso` responde 409 `practica_no_en_curso` y con el reporte fuera de `devuelto`, 409 `reporte_no_devuelto`. Vuelve a fijar `ingreso_revision_en` con el reloj del servidor (ver «Ingreso a revisión»); `fecha_registro` no se renueva.
+- Reenvío del estudiante: `reenviar_reporte` cambia el estado de la fila existente de `devuelto` a `en_revision` (la fila no tiene `version`; con `evidencias` multipart, la nueva versión vive en `EvidenciaReporte`, ver «Evidencias PDF»): con la práctica fuera de `en_curso` responde 409 `practica_no_en_curso` y con el reporte fuera de `devuelto`, 409 `reporte_no_devuelto`. Vuelve a fijar `ingreso_revision_en` con el reloj del servidor (ver «Ingreso a revisión»); `fecha_registro` no se renueva.
 
 Fail-closed: solo el tutor académico activo de la práctica (otros roles 403); la práctica ajena y la inexistente dan el mismo 404 (sin oracle); práctica que no está `en_curso` 409 (`practica_no_en_curso`, CU-01 2b `spec.md:497`: con la práctica suspendida, cancelada o cerrada no se valida, no se devuelve ni se reenvía), comprobado después del permiso y antes del estado del reporte; reporte fuera de `en_revision` 409 (`reporte_no_en_revision`); devolución sin observación o con un cuerpo que no es objeto JSON 400. Un rechazo no escribe nada. Los servicios reutilizan el patrón de `_registrar_validacion`/`_exigir_tutor` de actividades con `reporte=` en el constructor.
 
