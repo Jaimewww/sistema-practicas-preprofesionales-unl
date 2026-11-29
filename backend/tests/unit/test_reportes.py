@@ -344,6 +344,7 @@ class EvidenciaReporteTests(ReportesFixturesMixin, TestCase):
         datos = {
             "reporte": reporte,
             "version": 1,
+            "autor": self.practica.estudiante,
             "archivo": "reportes_evidencias/practica-1/x.pdf",
             "nombre": "semana-1.pdf",
             "tamano_bytes": 12,
@@ -359,8 +360,23 @@ class EvidenciaReporteTests(ReportesFixturesMixin, TestCase):
         }
         self.assertEqual(
             nombres,
-            {"id", "reporte", "version", "archivo", "nombre", "tamano_bytes", "subida_en"},
+            {
+                "id",
+                "reporte",
+                "version",
+                "autor",
+                "estado_revision",
+                "archivo",
+                "nombre",
+                "tamano_bytes",
+                "subida_en",
+            },
         )
+        autor = campo_de(EvidenciaReporte, "autor")
+        self.assertEqual(autor.remote_field.on_delete, models.PROTECT)
+        estado = campo_de(EvidenciaReporte, "estado_revision")
+        self.assertEqual(estado.choices, ReporteSemanal.Estado.choices)
+        self.assertEqual(estado.default, ReporteSemanal.Estado.EN_REVISION)
         self.assertIsInstance(campo_de(EvidenciaReporte, "archivo"), models.FileField)
         self.assertTrue(campo_de(EvidenciaReporte, "subida_en").auto_now_add)
 

@@ -158,6 +158,7 @@ class ReporteConEvidenciasSerializer(ReporteSemanalSerializer):
         guardar_evidencias(
             reporte=reporte,
             version=1,
+            autor=self.context["autor"],
             archivos=archivos,
             guardadas=self.context["guardadas"],
         )

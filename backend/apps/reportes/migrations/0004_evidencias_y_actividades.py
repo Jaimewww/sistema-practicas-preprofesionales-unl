@@ -3,6 +3,7 @@
 import apps.actividades.models
 import apps.reportes.models
 import django.db.models.deletion
+from django.conf import settings
 from django.db import migrations, models
 
 
@@ -10,6 +11,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("reportes", "0003_ingreso_revision_en"),
+        migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
@@ -23,11 +25,13 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("version", models.PositiveIntegerField()),
+                ("estado_revision", models.CharField(choices=[("en_revision", "En revisión"), ("validado", "Validado"), ("devuelto", "Devuelto")], default="en_revision", max_length=20)),
                 ("archivo", models.FileField(upload_to=apps.reportes.models.ruta_evidencia_reporte, validators=[apps.actividades.models.validar_archivo_informe])),
                 ("nombre", models.CharField(max_length=255)),
                 ("tamano_bytes", models.PositiveIntegerField()),
                 ("subida_en", models.DateTimeField(auto_now_add=True)),
                 ("reporte", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="evidencias", to="reportes.reportesemanal")),
+                ("autor", models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name="evidencias_reporte", to=settings.AUTH_USER_MODEL)),
             ],
             options={
                 "verbose_name": "evidencia de reporte",

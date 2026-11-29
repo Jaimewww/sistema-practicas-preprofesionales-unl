@@ -34,7 +34,11 @@ from apps.carreras.models import Carrera
 from apps.entidades.models import EntidadReceptora
 from apps.practicas.models import AsignacionTutor, Periodo, Practica
 from apps.reportes.models import EvidenciaReporte, ReporteSemanal
-from apps.reportes.serializers import MENSAJE_ACTIVIDADES, MENSAJE_SIN_EVIDENCIAS
+from apps.reportes.serializers import (
+    MENSAJE_ACTIVIDADES,
+    MENSAJE_CAMPO_NO_ADMITIDO,
+    MENSAJE_SIN_EVIDENCIAS,
+)
 from apps.usuarios.models import Usuario
 
 REPORTES = "/api/v1/practicas/{}/reportes/"
@@ -363,3 +367,81 @@ class AltaMultipartTests(EvidenciasFixturesMixin, TestCase):
         self.assertEqual(respuesta.status_code, 404)
         self.assertEqual(respuesta.json()["errors"]["code"], "no_encontrado")
         self.assertSinEscrituras()
+
+
+class AutorYEstadoDeEvidenciaTests(EvidenciasFixturesMixin, TestCase):
+    """S7: cada evidencia registra quién la subió y su estado de revisión."""
+
+    def decidir(self, accion, usuario=None, cuerpo=None):
+        reporte = ReporteSemanal.objects.get(practica=self.practica)
+        return self.cliente(usuario or self.tutor).post(
+            f"/api/v1/reportes/{reporte.pk}/{accion}/", cuerpo or {}, format="json"
+        )
+
+    def estados_y_autores(self):
+        return list(
+            EvidenciaReporte.objects.order_by("pk").values_list(
+                "version", "autor_id", "estado_revision"
+            )
+        )
+
+    def test_el_alta_registra_al_estudiante_como_autor_y_nace_en_revision(self):
+        respuesta = self.alta_multipart(
+            {"evidencias": [pdf("uno.pdf"), pdf("dos.pdf", PDF + b"2")]}
+        )
+
+        self.assertEqual(respuesta.status_code, 201)
+        en_revision = ReporteSemanal.Estado.EN_REVISION
+        self.assertEqual(
+            self.estados_y_autores(),
+            [(1, self.estudiante.pk, en_revision), (1, self.estudiante.pk, en_revision)],
+        )
+
+    def test_el_autor_no_se_toma_del_cliente(self):
+        respuesta = self.alta_multipart(
+            {"autor": self.tutor.pk, "estado_revision": "validado"}
+        )
+
+        self.assertRechazo400(
+            respuesta,
+            {
+                "autor": [MENSAJE_CAMPO_NO_ADMITIDO],
+                "estado_revision": [MENSAJE_CAMPO_NO_ADMITIDO],
+            },
+        )
+        self.assertSinEscrituras()
+
+    def test_validar_el_reporte_valida_sus_evidencias(self):
+        self.alta_multipart()
+
+        respuesta = self.decidir("validar")
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            self.estados_y_autores(),
+            [(1, self.estudiante.pk, ReporteSemanal.Estado.VALIDADO)],
+        )
+
+    def test_devolver_el_reporte_devuelve_sus_evidencias(self):
+        self.alta_multipart()
+
+        respuesta = self.decidir("devolver", cuerpo={"observacion": "Falta la firma."})
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(
+            self.estados_y_autores(),
+            [(1, self.estudiante.pk, ReporteSemanal.Estado.DEVUELTO)],
+        )
+
+    def test_una_decision_rechazada_no_cambia_las_evidencias(self):
+        self.alta_multipart()
+
+        sin_observacion = self.decidir("devolver", cuerpo={"observacion": " "})
+        no_tutor = self.decidir("validar", usuario=self.coordinador)
+
+        self.assertEqual(sin_observacion.status_code, 400)
+        self.assertEqual(no_tutor.status_code, 403)
+        self.assertEqual(
+            self.estados_y_autores(),
+            [(1, self.estudiante.pk, ReporteSemanal.Estado.EN_REVISION)],
+        )

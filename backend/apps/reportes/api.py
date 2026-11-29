@@ -158,7 +158,11 @@ class ReportePracticaView(SinFilaEs401, APIView):
                 )
             serializer = entrada(
                 data=request.data,
-                context={"practica": practica, "guardadas": guardadas},
+                context={
+                    "practica": practica,
+                    "guardadas": guardadas,
+                    "autor": actor,
+                },
             )
             serializer.is_valid(raise_exception=True)
             if semana_ya_reportada(practica, serializer.validated_data["semana"]):

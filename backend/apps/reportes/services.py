@@ -32,7 +32,7 @@ from contextlib import contextmanager
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q, Sum
+from django.db.models import Max, Q, Sum
 from django.utils import timezone
 
 from apps.actividades.models import MENSAJE_OBSERVACION, Validacion
@@ -122,8 +122,11 @@ def evidencias_atomicas():
         raise
 
 
-def guardar_evidencias(*, reporte, version, archivos, guardadas):
+def guardar_evidencias(*, reporte, version, autor, archivos, guardadas):
     """Guarda cada PDF ya validado como evidencia de ``version`` (D2, D1').
+
+    ``autor`` es la fila guardada del actor que sube la versión (S7); el estado
+    de revisión nace «en_revision».
 
     El nombre del cliente queda solo en ``nombre``; el archivo va a la ruta uuid
     de ``ruta_evidencia_reporte``. El nombre de cada archivo se suma a
@@ -135,6 +138,7 @@ def guardar_evidencias(*, reporte, version, archivos, guardadas):
         evidencia = EvidenciaReporte(
             reporte=reporte,
             version=version,
+            autor=autor,
             nombre=archivo.name,
             tamano_bytes=archivo.size,
         )
@@ -250,6 +254,16 @@ def _exigir_en_revision(reporte):
         )
 
 
+def _decidir_evidencias(reporte):
+    """Copia la decisión del tutor a las evidencias de la versión vigente (S7).
+
+    Las versiones anteriores conservan su estado de revisión (data-model
+    §Evidencia); un reporte sin evidencias no actualiza nada.
+    """
+    vigente = reporte.evidencias.aggregate(mayor=Max("version"))["mayor"]
+    reporte.evidencias.filter(version=vigente).update(estado_revision=reporte.estado)
+
+
 def _exigir_observacion(observacion):
     if not isinstance(observacion, str) or not observacion.strip():
         raise ValidationError({"observacion": [MENSAJE_OBSERVACION]})
@@ -276,6 +290,7 @@ def validar_reporte(*, reporte, autor):
         _registrar_validacion(bloqueado, fila, Decision.APROBADO)
         bloqueado.estado = Estado.VALIDADO
         bloqueado.save(update_fields=["estado"])
+        _decidir_evidencias(bloqueado)
     return bloqueado
 
 
@@ -300,6 +315,7 @@ def devolver_reporte(*, reporte, autor, observacion):
         _registrar_validacion(bloqueado, fila, Decision.DEVUELTO, texto)
         bloqueado.estado = Estado.DEVUELTO
         bloqueado.save(update_fields=["estado"])
+        _decidir_evidencias(bloqueado)
     return bloqueado
 
 

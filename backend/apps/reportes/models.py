@@ -8,13 +8,15 @@ y nada se acumula.
 C-03 (#157, D1') suma ``actividades`` —el texto de la semana—. El reporte sigue
 sin ``contenido`` ni ``version`` (data-model §ReporteSemanal): la versión vive
 solo en ``EvidenciaReporte``, que guarda cada PDF privado de una versión del
-reporte; la API nunca actualiza ni borra esas filas.
+reporte con su autor y su estado de revisión; la API nunca borra esas filas y
+solo la decisión del tutor actualiza el estado de las de la versión vigente.
 """
 
 from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -148,18 +150,31 @@ class EvidenciaReporte(models.Model):
 
     ``version`` numera las entregas del reporte (D1'): el alta multipart guarda la
     1 y el reenvío con PDFs nuevos guarda la siguiente a la mayor; las anteriores
-    se conservan. El
-    archivo es un PDF de hasta 5 MB (``validar_archivo_informe``, ADR 0005) y no
+    se conservan. ``autor`` es quien subió la versión, siempre el actor guardado
+    que fija el servidor, y ``estado_revision`` nace «en_revision» y toma la
+    decisión del tutor sobre esa versión; las versiones anteriores conservan la
+    suya (data-model §Evidencia). El archivo es un PDF de hasta 5 MB (``validar_archivo_informe``, ADR 0005) y no
     tiene URL pública: se descarga por la ruta autenticada del reporte.
     """
 
     if TYPE_CHECKING:
         reporte_id: int
+        autor_id: int
 
     reporte = models.ForeignKey(
         ReporteSemanal, on_delete=models.PROTECT, related_name="evidencias"
     )
     version = models.PositiveIntegerField()
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="evidencias_reporte",
+    )
+    estado_revision = models.CharField(
+        max_length=20,
+        choices=ReporteSemanal.Estado.choices,
+        default=ReporteSemanal.Estado.EN_REVISION,
+    )
     archivo = models.FileField(
         upload_to=ruta_evidencia_reporte, validators=[validar_archivo_informe]
     )
