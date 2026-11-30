@@ -2,7 +2,12 @@
 import { Route } from '@angular/router';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import { TutorAcademicoMock } from './tutor-academico.mock';
-import { RUTAS_TUTOR_ACADEMICO } from './tutor-academico.routes';
+import { NoDisponible } from './no-disponible';
+import { PendientesReal } from './pendientes-real';
+import { RevisarInformeReal } from './revisar-informe-real';
+import { RevisarReporteReal } from './revisar-reporte-real';
+import { TutorAcademicoHttp } from './tutor-academico.http';
+import { RUTAS_TUTOR_ACADEMICO, rutasTutorAcademico } from './tutor-academico.routes';
 
 function aplanar(rutas: Route[], prefijo = ''): Route[] {
   return rutas.flatMap((r) => {
@@ -38,5 +43,38 @@ describe('Rutas del tutor académico', () => {
 
   it('registra TutorAcademicoApi → TutorAcademicoMock en los providers del padre', () => {
     expect(RUTAS_TUTOR_ACADEMICO[0].providers).toEqual([{ provide: TutorAcademicoApi, useClass: TutorAcademicoMock }]);
+  });
+});
+
+describe('Rutas del tutor académico en modo real', () => {
+  const real = rutasTutorAcademico(false);
+  const demo = rutasTutorAcademico(true);
+  const hojasReal = aplanar(real).filter((r) => r.component);
+  const hojasDemo = aplanar(demo).filter((r) => r.component);
+
+  it('conserva paths, títulos y data de las rutas demo', () => {
+    expect(hojasReal.map((r) => [r.path, r.title, r.data])).toEqual(hojasDemo.map((r) => [r.path, r.title, r.data]));
+  });
+
+  it('el modo demo sigue proveyendo el mock', () => {
+    expect(demo[0].providers).toEqual([{ provide: TutorAcademicoApi, useClass: TutorAcademicoMock }]);
+  });
+
+  it('el modo real provee solo el adaptador HTTP y no hay TutorAcademicoMock en ningún provider', () => {
+    expect(real[0].providers).toEqual([TutorAcademicoHttp]);
+    const recorrer = (rutas: Route[]): Route[] => rutas.flatMap((r) => [r, ...recorrer(r.children ?? [])]);
+    for (const r of recorrer(real)) {
+      expect(JSON.stringify(r.providers ?? [], (_k, v) => (typeof v === 'function' ? v.name : v))).not.toContain('TutorAcademicoMock');
+      expect(r.providers ?? []).not.toContainEqual(expect.objectContaining({ useClass: TutorAcademicoMock }));
+    }
+  });
+
+  it('usa las pantallas reales y NoDisponible donde no hay API', () => {
+    const por = (path: string) => hojasReal.find((r) => r.path === path)?.component;
+    expect(por('pendientes')).toBe(PendientesReal);
+    expect(por('revisar/reporte')).toBe(RevisarReporteReal);
+    expect(por('revisar/informe')).toBe(RevisarInformeReal);
+    for (const p of ['', 'tutorados', 'practica', 'evaluacion', 'revisar/plan']) expect(por(p), p).toBe(NoDisponible);
+    expect(hojasReal.find((r) => r.path === '')?.data?.['foto']).toBe(true);
   });
 });

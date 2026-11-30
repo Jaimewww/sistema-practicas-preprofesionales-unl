@@ -78,10 +78,10 @@ button.boton-secundario {
   list-style: none;
 }
 .archivos li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 96px 56px;
   gap: var(--espacio-3);
   align-items: center;
-  justify-content: space-between;
   padding: 8px 14px;
   font-size: 14px;
   font-weight: 500;
@@ -92,6 +92,13 @@ button.boton-secundario {
 .archivos .tam {
   font-size: 12px;
   color: var(--color-texto-suave);
+}
+.archivos li > app-aviso {
+  grid-column: 1 / -1;
+}
+.archivos .vinculo {
+  overflow-wrap: anywhere;
+  text-align: left;
 }
 
 /* Cita de la observación del tutor */
