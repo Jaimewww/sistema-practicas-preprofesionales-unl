@@ -5,7 +5,7 @@ import { formatoFecha } from '../../core/demo';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeInforme, idDeParam, insigniaEstado, RUTA_PENDIENTES, type AvisoRevision } from './real.util';
 import { TutorAcademicoHttp, type AccionRevision, type InformeDetalle } from './tutor-academico.http';
 import { DecisionReal } from './ui/decision-real';
@@ -18,7 +18,7 @@ import { EstadoPantalla } from './ui/estado-pantalla';
  */
 @Component({
   selector: 'app-revisar-informe-real',
-  imports: [RouterLink, Tarjeta, Insignia, DecisionReal, EstadoPantalla],
+  imports: [RouterLink, Tarjeta, Insignia, Aviso, DecisionReal, EstadoPantalla],
   template: `
     @let e = estado();
     @if (e.tipo === 'exito') {
@@ -37,8 +37,15 @@ import { EstadoPantalla } from './ui/estado-pantalla';
             <blockquote class="cita"><strong>Devolución anterior:</strong> {{ d }}</blockquote>
           }
         </app-tarjeta>
+        @if (cambio(r); as c) {
+          <app-aviso class="span-12" tipo="warn">
+            <strong>El pendiente cambió:</strong> este informe ya tiene una versión más reciente que la de la cola. Vuelve a la cola para revisar la versión actual.
+            La cola refería al informe {{ c }}; se muestra el informe {{ r.id }} (versión {{ r.version }}).
+            <a class="vinculo" [routerLink]="pendientes">Volver a pendientes de revisión</a>
+          </app-aviso>
+        }
         @if (r.estado === 'en_revision') {
-          <app-decision-real [ejecutar]="ejecutar" (decidida)="alDecidir($event, r)" />
+          <app-decision-real [ejecutar]="ejecutar" [deshabilitada]="!!cambio(r)" (decidida)="alDecidir($event, r)" />
         }
         <a class="boton-secundario boton-sm volver" [routerLink]="pendientes">Volver a pendientes de revisión</a>
       </div>
@@ -65,7 +72,7 @@ export class RevisarInformeReal {
   protected readonly estado = signal<EstadoUi<InformeDetalle>>(cargando());
   protected readonly insignia = insigniaEstado;
   protected readonly fecha = (f: string) => formatoFecha(f.slice(0, 10));
-  protected readonly ejecutar = (accion: AccionRevision, obs: string) => this.api.decidirInforme(this.id ?? this.informe!.id, accion, obs);
+  protected readonly ejecutar = (accion: AccionRevision, obs: string) => this.api.decidirInforme(this.informe!.id, accion, obs);
   private informe: InformeDetalle | null = null;
 
   constructor() {
@@ -80,6 +87,12 @@ export class RevisarInformeReal {
       },
       error: (e: unknown) => this.estado.set(e && (e as { status?: number }).status === 404 ? { tipo: 'vacio' } : estadoDeError(e)),
     });
+  }
+
+  /** La cola apunta a otro informe que el mostrado (p. ej. se reenvió y la cola quedó vieja). */
+  protected cambio(r: InformeDetalle): number | null {
+    if (this.id === null || this.id === r.id) return null;
+    return this.id;
   }
 
   protected devolucion(r: InformeDetalle): string {

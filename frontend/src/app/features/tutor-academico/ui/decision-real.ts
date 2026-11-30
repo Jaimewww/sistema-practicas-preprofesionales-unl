@@ -41,8 +41,8 @@ import { ERROR_SIN_OBSERVACION } from './decision-revision';
           <p class="texto">No se registró la decisión: el elemento sigue en su bandeja de pendientes, en revisión.</p>
         }
         <div class="acciones-fila">
-          <button type="button" class="boton" [disabled]="enviando()" (click)="decidir('validar')">Validar</button>
-          <button type="button" class="boton-secundario" [disabled]="enviando()" (click)="decidir('devolver')">Devolver</button>
+          <button type="button" class="boton" [disabled]="enviando() || deshabilitada()" (click)="decidir('validar')">Validar</button>
+          <button type="button" class="boton-secundario" [disabled]="enviando() || deshabilitada()" (click)="decidir('devolver')">Devolver</button>
         </div>
       </div>
     </app-tarjeta>
@@ -93,6 +93,8 @@ export class DecisionReal {
   private readonly campo = viewChild<ElementRef<HTMLTextAreaElement>>('observacionEl');
 
   readonly ejecutar = input.required<(accion: AccionRevision, observacion: string) => Observable<unknown>>();
+  /** Bloquea la decisión (p. ej. el pendiente ya no corresponde al informe mostrado). */
+  readonly deshabilitada = input(false);
   /** Se emite con la acción ya registrada por el API. */
   readonly decidida = output<AccionRevision>();
 
@@ -108,6 +110,7 @@ export class DecisionReal {
   }
 
   protected decidir(accion: AccionRevision): void {
+    if (this.deshabilitada()) return;
     this.falloApi.set('');
     if (accion === 'devolver' && !this.observacion().trim()) {
       this.error.set(true);
