@@ -73,6 +73,8 @@ Registro de integración — issue #62: por solicitud de Jaime, Pi implementó e
 
 Registro de integración — login Angular: Pi implementó la pantalla de acceso independiente, la navegación por rol a partir de `/me/` y el fondo difuminado con la foto del campus aportada por Jaime. Se verificaron la suite Angular, el build y el contrato de `/me/`; un verificador independiente probó el enrutamiento y el ciclo de vida de la sesión con HTTP de prueba. La autenticación desde un navegador contra Docker no se verificó en esta intervención.
 
+Registro de integración, issue #184: Pi implementó y probó la lectura de la confirmación del tutor de entidad en el listado y el detalle de reportes, por solicitud de Jaime. También actualizó la documentación del contrato. La revisión humana de este cambio queda pendiente; este registro no extiende la firma anterior al cambio.
+
 **Firma**: Jaime Landázuri
 
 ---

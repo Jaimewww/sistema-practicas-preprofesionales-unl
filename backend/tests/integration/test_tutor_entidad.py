@@ -247,6 +247,41 @@ class ConfirmacionEntidadTests(TutorEntidadFixturesMixin, TestCase):
         self.assertEqual(ConfirmacionEntidad.objects.count(), 1)
 
 
+class LecturaConfirmacionEntidadTests(TutorEntidadFixturesMixin, TestCase):
+    def test_lista_y_detalle_muestran_la_confirmacion_persistida_o_null(self):
+        cliente = self.cliente(self.externo)
+        lista = f"/api/v1/practicas/{self.practica.pk}/reportes/"
+        detalle = f"/api/v1/reportes/{self.reporte.pk}/"
+
+        def verificar_lectura(esperada):
+            fila = self.assertExito(cliente.get(detalle))
+            self.assertEqual(fila["confirmacion"], esperada)
+            self.assertEqual(fila["estado"], self.reporte.estado)
+            self.assertEqual(self.assertExito(cliente.get(lista)), [fila])
+
+        verificar_lectura(None)
+        confirmada = self.assertExito(self.confirmar(self.externo))
+        verificar_lectura(
+            {campo: confirmada[campo] for campo in ("tutor_entidad_id", "fecha")}
+        )
+
+    def test_lista_y_detalle_ajenos_conservan_el_404_indistinguible(self):
+        self.assertExito(self.confirmar(self.externo))
+        cliente = self.cliente(self.otro_externo)
+        antes = self.fotografia_completa()
+        for plantilla, identificador in (
+            ("/api/v1/practicas/{}/reportes/", self.practica.pk),
+            ("/api/v1/reportes/{}/", self.reporte.pk),
+        ):
+            with self.subTest(ruta=plantilla):
+                ajeno = cliente.get(plantilla.format(identificador))
+                inexistente = cliente.get(plantilla.format(999999))
+                self.assertEqual(ajeno.status_code, 404)
+                self.assertEqual(inexistente.status_code, 404)
+                self.assertEqual(ajeno.json(), inexistente.json())
+        self.assertSinEscrituras(antes)
+
+
 class ConfirmacionEntidadAlcanceTests(TutorEntidadFixturesMixin, TestCase):
     """HU-07 caso 3: un tutor de entidad ajeno no alcanza la práctica (403)."""
 

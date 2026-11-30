@@ -137,6 +137,13 @@ class EvidenciaReporteSerializer(serializers.Serializer):
     descarga = serializers.CharField()
 
 
+class ConfirmacionReporteLecturaSerializer(serializers.Serializer):
+    """Autor y fecha de la confirmación registrada por el tutor de entidad."""
+
+    tutor_entidad_id = serializers.IntegerField()
+    fecha = serializers.DateTimeField()
+
+
 class ReporteDetalleSerializer(serializers.Serializer):
     """Detalle de un reporte: sus cinco campos y la devolución, si la hay.
 
@@ -155,6 +162,7 @@ class ReporteDetalleSerializer(serializers.Serializer):
     version = serializers.IntegerField()
     evidencias = EvidenciaReporteSerializer(many=True)
     devoluciones = DevolucionSerializer(many=True)
+    confirmacion = ConfirmacionReporteLecturaSerializer(allow_null=True)
 
 
 def _devolucion_de(reporte):
@@ -187,6 +195,14 @@ def detalle_de(reporte):
     sus evidencias, 1 sin ninguna) sale de las filas ya precargadas.
     """
     evidencias = list(reporte.evidencias.all())
+    confirmacion = (
+        {
+            "tutor_entidad_id": reporte.confirmacion_tutor_id,
+            "fecha": reporte.confirmacion_fecha,
+        }
+        if reporte.confirmacion_tutor_id is not None
+        else None
+    )
     return {
         "id": reporte.pk,
         "semana": reporte.semana,
@@ -194,6 +210,7 @@ def detalle_de(reporte):
         "estado": reporte.estado,
         "fecha_registro": reporte.fecha_registro,
         "devolucion": _devolucion_publicada(_devolucion_de(reporte)),
+        "confirmacion": confirmacion,
         "actividades": reporte.actividades,
         "version": max((evidencia.version for evidencia in evidencias), default=1),
         "evidencias": [
