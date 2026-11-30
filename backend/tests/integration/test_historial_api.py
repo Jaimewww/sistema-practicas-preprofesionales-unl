@@ -105,23 +105,28 @@ class HistorialPracticaApiTests(HorasAcumuladasFixturesMixin, TestCase):
         self.assertEqual(self.fotografia_historial(), antes)
 
     def test_una_practica_visible_sin_historial_devuelve_lista_vacia(self):
-        self.assertEqual(self.assertExito(self.historial(self.par, self.practica_par)), [])
+        self.assertEqual(
+            self.assertExito(self.historial(self.director, self.practica_par)),
+            [],
+        )
 
     def test_respeta_el_rol_y_el_alcance_de_la_practica(self):
-        for actor in (
-            self.estudiante,
-            self.coordinador,
-            self.director,
-            self.secretaria,
-            self.tutor,
-            self.externo,
-        ):
+        for actor in (self.coordinador, self.director):
             with self.subTest(visible=actor.username):
                 self.assertExito(self.historial(actor))
 
-        for actor in (self.par, self.otro_tutor):
-            with self.subTest(fuera_de_alcance=actor.username):
-                self.assertEqual(self.historial(actor).status_code, 404)
+        for actor in (
+            self.estudiante,
+            self.secretaria,
+            self.tutor,
+            self.externo,
+            self.par,
+            self.otro_tutor,
+        ):
+            with self.subTest(rol_rechazado=actor.username):
+                respuesta = self.historial(actor)
+                self.assertEqual(respuesta.status_code, 403)
+                self.assertEqual(respuesta.json()["errors"]["code"], "permiso_denegado")
 
         self.assertExito(self.historial(self.coordinador_par, self.ajena))
         self.assertEqual(
@@ -130,8 +135,8 @@ class HistorialPracticaApiTests(HorasAcumuladasFixturesMixin, TestCase):
         )
 
     def test_practica_ajena_e_inexistente_tienen_exactamente_el_mismo_404(self):
-        ajena = self.historial(self.estudiante, self.ajena)
-        inexistente = self.historial(self.estudiante, 999_999)
+        ajena = self.historial(self.director, self.ajena)
+        inexistente = self.historial(self.director, 999_999)
 
         self.assertEqual(ajena.status_code, 404)
         self.assertEqual(inexistente.status_code, 404)
@@ -185,10 +190,19 @@ class HistorialPracticaApiTests(HorasAcumuladasFixturesMixin, TestCase):
 
         self.assertEqual(set(ruta), {"get"})
         operacion = ruta["get"]
-        self.assertLessEqual({"200", "401", "404"}, set(operacion["responses"]))
+        self.assertLessEqual({"200", "401", "403", "404"}, set(operacion["responses"]))
         self.assertEqual(operacion["security"], [{"jwtAuth": []}])
-        self.assertIn("HistorialEstado", str(operacion["responses"]["200"]))
+
+        componentes = documento["components"]["schemas"]
         self.assertEqual(
-            set(documento["components"]["schemas"]["HistorialEstado"]["properties"]),
-            CAMPOS,
+            operacion["responses"]["200"]["content"]["application/json"]["schema"],
+            {"$ref": "#/components/schemas/HistorialPracticaEnvelope"},
         )
+        envelope = componentes["HistorialPracticaEnvelope"]["properties"]
+        self.assertEqual(set(envelope), {"success", "message", "data", "errors", "meta"})
+        self.assertEqual(envelope["data"]["type"], "array")
+        self.assertEqual(
+            envelope["data"]["items"],
+            {"$ref": "#/components/schemas/HistorialEstado"},
+        )
+        self.assertEqual(set(componentes["HistorialEstado"]["properties"]), CAMPOS)

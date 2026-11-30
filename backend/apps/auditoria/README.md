@@ -44,10 +44,13 @@ para la vista posterior de Dirección. La ruta global se registra aparte con Jai
 `tests/integration/test_historial_api.py` usa una ruta de prueba en su propio módulo
 para no modificar `config/urls.py`.
 
-La vista exige JWT y una cuenta guardada y activa. La práctica se busca con
-`practicas_visibles_para` y se comprueba con `PermitirPracticaVisible`; no hay
-selector `X-Rol`. Una práctica ajena y una inexistente producen exactamente el mismo
-404 `no_encontrado`. Sin actor válido la respuesta es 401 `no_autenticado`.
+La vista exige JWT y una cuenta guardada y activa. Además, RF-10/C-07 solo
+admiten los roles `coordinador` y `director`: cualquier otro rol recibe 403
+`permiso_denegado`, incluso si la práctica está dentro de su alcance general.
+La práctica se busca con `practicas_visibles_para` y se comprueba con
+`PermitirPracticaVisible`; no hay selector `X-Rol`. Una práctica ajena y una
+inexistente producen exactamente el mismo 404 `no_encontrado`. Sin actor válido
+la respuesta es 401 `no_autenticado`.
 
 La respuesta exitosa usa el envelope habitual y `data` es una lista ordenada por
 `pk`, que puede estar vacía. Cada evento contiene `estado_anterior`,
@@ -55,6 +58,8 @@ La respuesta exitosa usa el envelope habitual y `data` es una lista ordenada por
 y `motivo`. El estado anterior del evento inicial conserva `null`; su texto visible
 es una cadena vacía. `autor` es el nombre guardado del usuario, no un actor de demo.
 
-El DTO y los errores 200/401/404 se documentan con `drf-spectacular` en
-`apps/auditoria/api.py`. Solo existe `get`: otros métodos responden 405 y ninguna
+El DTO y los errores 200/401/403/404 se documentan con `drf-spectacular` en
+`apps/auditoria/api.py`. La respuesta 200 se declara como
+`HistorialPracticaEnvelope`: `data` es el array de eventos, no el array directo
+sin envoltura. Solo existe `get`: otros métodos responden 405 y ninguna
 consulta crea, modifica o elimina historial, prácticas o usuarios.

@@ -12,9 +12,12 @@ class HistorialEstadoSerializer(serializers.Serializer):
     estado_anterior_display = serializers.SerializerMethodField()
     estado_nuevo = serializers.CharField()
     estado_nuevo_display = serializers.SerializerMethodField()
-    autor = serializers.SlugRelatedField(slug_field="nombre", read_only=True)
+    autor = serializers.SerializerMethodField()
     fecha = serializers.DateTimeField()
     motivo = serializers.CharField(allow_blank=True)
+
+    def get_autor(self, evento: HistorialEstado) -> str:
+        return evento.autor.nombre
 
     def get_estado_anterior_display(self, evento: HistorialEstado) -> str:
         if evento.estado_anterior is None:
