@@ -5,16 +5,16 @@ import { formatoFecha } from '../../core/demo';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeParam, insigniaEstado, RUTA_PENDIENTES, type AvisoRevision } from './real.util';
-import { TutorAcademicoHttp, type AccionRevision, type ReporteDetalle } from './tutor-academico.http';
+import { TutorAcademicoHttp, type AccionRevision, type EvidenciaReal, type ReporteDetalle } from './tutor-academico.http';
 import { DecisionReal } from './ui/decision-real';
 import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** T2 real · revisar un reporte semanal del API (`?r=<id>`): validar o devolver con observación. */
 @Component({
   selector: 'app-revisar-reporte-real',
-  imports: [RouterLink, Tarjeta, Insignia, DecisionReal, EstadoPantalla],
+  imports: [RouterLink, Tarjeta, Insignia, Aviso, DecisionReal, EstadoPantalla],
   template: `
     @let e = estado();
     @if (e.tipo === 'exito') {
@@ -36,8 +36,22 @@ import { EstadoPantalla } from './ui/estado-pantalla';
             <dd>
               @if (r.evidencias.length) {
                 <ul class="archivos">
-                  @for (ev of r.evidencias; track ev.id) {
-                    <li><a class="vinculo" [href]="ev.descarga">{{ ev.nombre }}</a><span class="tam">{{ kb(ev.tamano_bytes) }}</span></li>
+                  @for (ev of ordenadas(r); track ev.id) {
+                    <li>
+                      <button type="button" class="vinculo" [disabled]="descargando().has(ev.id)" (click)="descargar(ev)">
+                        {{ descargando().has(ev.id) ? 'Descargando…' : ev.nombre }}
+                      </button>
+                      <span class="tam">Versión {{ ev.version }}</span>
+                      @if (ev.version === r.version) {
+                        <app-insignia tipo="ok" texto="Actual" />
+                      } @else {
+                        <span aria-hidden="true"></span>
+                      }
+                      <span class="tam">{{ kb(ev.tamano_bytes) }}</span>
+                      @if (fallos()[ev.id]; as m) {
+                        <app-aviso tipo="bad"><span role="alert">{{ m }}</span></app-aviso>
+                      }
+                    </li>
                   }
                 </ul>
               } @else {
@@ -62,6 +76,21 @@ import { EstadoPantalla } from './ui/estado-pantalla';
     }
   `,
   styleUrl: './pantalla.css',
+  styles: `
+    button.vinculo {
+      padding: 0;
+      font: inherit;
+      color: var(--color-enlace);
+      text-decoration: underline;
+      cursor: pointer;
+      background: none;
+      border: 0;
+    }
+    button.vinculo:disabled {
+      cursor: progress;
+      opacity: 0.7;
+    }
+  `,
 })
 export class RevisarReporteReal {
   private readonly api = inject(TutorAcademicoHttp);
@@ -82,6 +111,42 @@ export class RevisarReporteReal {
     this.api.reporte(this.id).subscribe({
       next: (r) => this.estado.set(exito(r)),
       error: (e: unknown) => this.estado.set(estadoDeError(e)),
+    });
+  }
+
+  protected readonly descargando = signal<ReadonlySet<number>>(new Set());
+  protected readonly fallos = signal<Record<number, string>>({});
+
+  /** Versión más nueva primero (el API devuelve los PDFs de todas las versiones). */
+  protected ordenadas(r: ReporteDetalle): EvidenciaReal[] {
+    return [...r.evidencias].sort((a, b) => b.version - a.version || b.id - a.id);
+  }
+
+  /** Descarga el PDF por el cliente autenticado y lo guarda con un `<a download>` temporal. */
+  protected descargar(ev: EvidenciaReal): void {
+    if (this.descargando().has(ev.id)) return;
+    this.descargando.update((s) => new Set(s).add(ev.id));
+    this.fallos.update(({ [ev.id]: _, ...resto }) => resto);
+    const terminar = () =>
+      this.descargando.update((s) => {
+        const n = new Set(s);
+        n.delete(ev.id);
+        return n;
+      });
+    this.api.descargarEvidencia(ev.descarga).subscribe({
+      next: (blob) => {
+        terminar();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = ev.nombre;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (e: unknown) => {
+        terminar();
+        this.fallos.update((f) => ({ ...f, [ev.id]: e instanceof ApiError && e.detail ? e.detail : 'No se pudo descargar el archivo.' }));
+      },
     });
   }
 
