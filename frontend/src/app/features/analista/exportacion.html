@@ -1,0 +1,52 @@
+@let e = estado();
+@if (e.tipo === 'exito') {
+  @let n = visibles().length;
+  <div class="grilla">
+    <app-tarjeta titulo="Exportar el consolidado" sub="Acción de solo consulta: no modifica ninguna práctica." [span]="5">
+      <div class="cuerpo">
+        <div class="filtros" role="group" aria-label="Filtros de la exportación">
+          <label for="x-periodo">Período
+            <select id="x-periodo" (change)="periodo.set(valor($event)); cambiar()">
+              <option value="" [selected]="periodo() === ''">Todos los períodos</option>
+              @for (p of periodos; track p) { <option [value]="p" [selected]="p === periodo()">{{ p }}</option> }
+            </select>
+          </label>
+          <label for="x-comp">Componente
+            <select id="x-comp" (change)="componente.set($any(valor($event))); cambiar()">
+              <option value="" [selected]="componente() === ''">Todos los componentes</option>
+              <option value="laboral" [selected]="componente() === 'laboral'">Laboral</option>
+              <option value="comunitaria" [selected]="componente() === 'comunitaria'">Comunitaria</option>
+            </select>
+          </label>
+          <div class="campo campo-horas">
+            <label for="x-horas">Horas validadas mínimas</label>
+            <app-contador idControl="x-horas" etiqueta="Horas validadas mínimas" unidad="h" [min]="0" [max]="256" [paso]="8" [ngModel]="horasMinimas()" (ngModelChange)="horasMinimas.set($event ?? 0); cambiar()" />
+          </div>
+        </div>
+        <ul class="lista-filtros" aria-label="Filtros aplicados">
+          @for (f of aplicados(); track f) { <li>{{ f }}</li> }
+        </ul>
+        <p id="n-filas" class="texto" role="status" aria-live="polite">Se exportarán <strong>{{ n }}</strong> {{ n === 1 ? 'fila' : 'filas' }} con los filtros elegidos.</p>
+        <app-aviso tipo="info">Formato: CSV en <strong>UTF-8</strong>, fechas en <strong>ISO 8601</strong> (AAAA-MM-DD) y los filtros aplicados (RNF-10).</app-aviso>
+        @if (n === 0) {
+          <app-aviso tipo="warn">No hay filas con esos filtros: no se genera ningún archivo.</app-aviso>
+        }
+        <div class="acciones-fila">
+          <button type="button" class="boton" id="descargar" [disabled]="n === 0" (click)="descargar()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 20h16" /></svg>
+            Descargar CSV
+          </button>
+          <a class="boton-secundario" routerLink="/analista/consolidado">Volver al consolidado</a>
+        </div>
+        @if (generado()) {
+          <app-aviso tipo="ok">{{ generado() }}</app-aviso>
+        }
+      </div>
+    </app-tarjeta>
+    <app-tarjeta titulo="Vista previa del archivo" sub="Primeras filas del CSV generado en el navegador." [span]="7">
+      <pre class="previa" id="previa" tabindex="0" aria-label="Vista previa del CSV">{{ previa() }}</pre>
+    </app-tarjeta>
+  </div>
+} @else {
+  <app-estado-pantalla [estado]="e" vacioTitulo="Sin prácticas cerradas" vacioTexto="Cuando se cierren prácticas aparecerán aquí." />
+}
