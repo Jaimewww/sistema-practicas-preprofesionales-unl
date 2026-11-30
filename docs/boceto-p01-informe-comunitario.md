@@ -59,16 +59,26 @@ El nombre del proyecto no se repite: ya está en `Practica.proyecto_vinculacion`
 | Método | Ruta | Respuesta |
 | --- | --- | --- |
 | `POST` | `/api/v1/practicas/<id>/informe-proyecto-vinculacion/` | 201 con `{id, practica_id, autor_id, contenido, archivo, fecha}` |
-| `GET` | `/api/v1/practicas/<id>/informe-proyecto-vinculacion/` | 200 con lo mismo, o 404 si todavía no hay |
+| `GET` | `/api/v1/practicas/<id>/informe-proyecto-vinculacion/` | 200 con lo mismo, o 404 si todavía no hay. **Quién lo puede leer y con qué alcance está por decidir (ver abajo).** |
 
-Errores esperados, con el mismo envelope de la API: 400 (ni contenido ni archivo, o ambos), 401, 403 (actor ajeno o práctica laboral), 404, 409 `informe_duplicado`.
+Errores esperados del `POST`, con el mismo envelope de la API: 400 (ni contenido ni archivo, o ambos), 401, 403 (actor ajeno o práctica laboral), 404, 409 `informe_duplicado`.
+
+#### Por decidir para la lectura (`GET`)
+
+La propuesta del `GET` **no implica que todos los roles puedan leer el informe**. Antes de implementarlo hay que decidir:
+
+1. **Qué roles pueden leerlo.** Por ejemplo: solo quien lo registra, el tutor académico de la práctica, el coordinador y el director de la carrera. Cada rol que se agregue amplía quién ve un documento del proyecto.
+2. **Con qué alcance.** Por práctica asignada, por carrera, o por otra regla. Tiene que ser coherente con el alcance que ya usa el resto de la API para cada rol.
+3. **Cómo responde la API si la práctica está fuera de alcance.** La convención de otras lecturas es responder 404 tanto si la práctica no existe como si queda fuera del alcance (`backend/apps/practicas/api.py:107`, `GET /practicas/<id>/`). Si se sigue, un 404 no distingue «todavía no hay informe» de «no hay acceso»; si se quiere distinguirlos, hay que decidir qué código usa cada caso sin revelar la existencia de prácticas ajenas.
+
+Mientras no se decida, el boceto solo fija que el `GET` existe, no quién puede usarlo.
 
 ### 4. Efecto en lo que ya existe
 
 - `registrar_evaluacion_final` pasaría a comprobar el informe que corresponde al **tipo** de la práctica: `InformeFinal` en laborales y el nuevo en comunitarias. Hoy comprueba `InformeFinal` en ambas.
 - El guard de cierre (RF-09), cuando se lleve a producción, usaría la misma regla.
 - Registrar este informe no cambiaría el estado de la práctica ni escribiría historial, igual que el informe externo laboral.
-- La ruta nueva requiere registrarla en `config/urls.py`, que el issue #184 deja fuera de su alcance (lo integra Jaime, issue #185).
+- La ruta nueva requiere registrarla en `config/urls.py`, que el issue #184 deja fuera de su alcance. Esa integración corresponde al corte que implemente P-01.
 
 ## Fuera de este boceto
 
