@@ -67,3 +67,19 @@ export const REPORTE_REAL: ReporteEstudiante = {
   devoluciones: [{ observacion: 'Falta la firma del tutor', autor_id: 4, fecha: '2026-11-21T09:00:00Z' }],
   confirmacion: null,
 };
+
+/** Archivo con el tamaño que se indique (sin reservar los bytes). */
+export const pdf = (nombre: string, bytes = 10, type = 'application/pdf'): File => {
+  const archivo = new File(['%PDF'], nombre, { type });
+  Object.defineProperty(archivo, 'size', { value: bytes });
+  return archivo;
+};
+
+/** Simula elegir archivos en un `<input type=file>`. */
+export function adjuntar(input: HTMLInputElement, archivos: File[]): void {
+  Object.defineProperty(input, 'files', { value: archivos, configurable: true });
+  input.dispatchEvent(new Event('change'));
+}
+
+export const boton = (el: HTMLElement, texto: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === texto) as HTMLButtonElement | undefined;

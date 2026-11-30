@@ -17,6 +17,7 @@ import { PracticaReportes } from './practica-reportes';
 import { PracticaReportesReal } from './practica-reportes-real';
 import { PracticaResumen } from './practica-resumen';
 import { ReporteSemana } from './reporte-semanal';
+import { ReporteSemanalReal } from './reporte-semanal-real';
 import { ReportesEstudianteHttp } from './reportes-estudiante.http';
 import { TableroEstudiante } from './tablero-estudiante';
 
@@ -121,7 +122,8 @@ export function rutasEstudiante(useMock: boolean): Routes {
         },
         {
           path: 'reporte',
-          component: ReporteSemana,
+          component: pantalla(useMock, ReporteSemana, ReporteSemanalReal),
+          providers: reportes,
           title: 'Reporte semanal · Prácticas UNL',
           data: {
             titulo: 'Reporte semanal',
