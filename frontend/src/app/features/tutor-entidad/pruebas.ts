@@ -29,3 +29,18 @@ export function escribir(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelect
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
+
+/** Texto visible normalizado: separa con un espacio el contenido de elementos contiguos (como lo lee la persona). */
+export const textoLegible = (vista: HTMLElement): string => {
+  const partes: string[] = [];
+  const recorrer = (nodo: Node): void => {
+    if (nodo.nodeType === Node.TEXT_NODE) partes.push(nodo.textContent ?? '');
+    else if (nodo.nodeType === Node.ELEMENT_NODE) {
+      partes.push(' ');
+      nodo.childNodes.forEach(recorrer);
+      partes.push(' ');
+    }
+  };
+  recorrer(vista);
+  return partes.join('').replace(/\s+/g, ' ').replace(/ ([.,;:)])/g, '$1');
+};
