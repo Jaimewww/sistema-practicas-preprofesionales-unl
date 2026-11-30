@@ -1,36 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, map, throwError } from 'rxjs';
+import { map } from 'rxjs';
 import type { Observable } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { ApiClient } from '../../core/api/api-client';
-import { ApiError } from '../../core/api/envelope';
-
-/** Mensajes de la descarga: con `blob` el cuerpo del error no es el sobre JSON, así que se mapea por estado. */
-export function errorDeDescarga(status: number): ApiError {
-  const [code, detail] =
-    status === 0 ? ['red', 'No se pudo conectar con el servidor.']
-    : status === 401 ? ['no_autenticado', 'Tu sesión terminó. Vuelve a iniciar sesión.']
-    : status === 403 ? ['prohibido', 'No tienes permiso para descargar este archivo.']
-    : status === 404 ? ['no_encontrado', 'El archivo ya no está disponible.']
-    : ['descarga', 'No se pudo descargar el archivo.'];
-  return new ApiError(status, code, detail);
-}
-
-/**
- * `descarga` es una ruta absoluta del API (ya incluye `/api/v1`). Se resuelve contra el origen de
- * `apiBaseUrl` y se rechaza cualquier otra cosa: el Bearer nunca debe viajar a otro origen.
- */
-export function urlDeDescarga(descarga: string): string | null {
-  if (typeof descarga !== 'string' || !descarga.startsWith('/') || descarga.startsWith('//') || descarga.includes('\\')) return null;
-  try {
-    const base = new URL(environment.apiBaseUrl);
-    const url = new URL(descarga, base);
-    return url.origin === base.origin ? url.href : null;
-  } catch {
-    return null;
-  }
-}
+import { descargarBlob } from '../../core/api/descarga';
 
 /**
  * Adaptador HTTP del tutor académico (cola de pendientes y revisión de reportes e informes).
@@ -65,9 +38,7 @@ export class TutorAcademicoHttp {
 
   /** Descarga el PDF como `blob` por el cliente autenticado (el interceptor agrega el Bearer). */
   descargarEvidencia(descarga: string): Observable<Blob> {
-    const url = urlDeDescarga(descarga);
-    if (url === null) return throwError(() => errorDeDescarga(-1));
-    return this.http.get(url, { responseType: 'blob' }).pipe(catchError((e: { status?: number }) => throwError(() => (e instanceof ApiError ? errorDeDescarga(e.status) : errorDeDescarga(e?.status ?? 0)))));
+    return descargarBlob(this.http, descarga);
   }
 
   decidirReporte(id: number, accion: AccionRevision, observacion = ''): Observable<unknown> {
@@ -104,6 +75,7 @@ export type PendienteReal = (ReportePendiente & { tipo: 'reporte' }) | (InformeP
 export interface EvidenciaReal {
   id: number;
   version: number;
+  autor_id?: number;
   estado_revision?: string;
   nombre: string;
   tamano_bytes: number;
