@@ -1,7 +1,9 @@
 /// <reference types="vitest/globals" />
 import { Route } from '@angular/router';
+import { NuevoReporte } from '../reportes/nuevo-reporte';
 import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
+import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
 import { PlanInformeHttp } from './plan-informe.http';
@@ -63,7 +65,7 @@ describe('Rutas del estudiante según environment.useMock', () => {
   const ruta = (rutas: Route[], path: string): Route | undefined =>
     rutas.find((r) => r.path === path);
   const PLAN = ['plan', 'practica/plan', 'informe-final'];
-  const REPORTES = ['practica/reportes', 'reporte'];
+  const REPORTES = ['practica/reportes', 'reporte', 'reportes/nuevo'];
   const CON_REAL = [...PLAN, ...REPORTES];
 
   it('el modo real conserva exactamente las mismas rutas que el simulado', () => {
@@ -91,6 +93,7 @@ describe('Rutas del estudiante según environment.useMock', () => {
   it('en modo real los reportes semanales usan sus pantallas reales con ReportesEstudianteHttp', () => {
     expect(ruta(real, 'practica/reportes')?.component).toBe(PracticaReportesReal);
     expect(ruta(real, 'reporte')?.component).toBe(ReporteSemanalReal);
+    expect(ruta(real, 'reportes/nuevo')?.component).toBe(NuevoReporteReal);
     for (const path of REPORTES) {
       expect(ruta(real, path)?.providers, path).toEqual([ReportesEstudianteHttp]);
     }
@@ -99,6 +102,7 @@ describe('Rutas del estudiante según environment.useMock', () => {
   it('en modo simulado los reportes semanales conservan sus pantallas de demostración', () => {
     expect(ruta(demo, 'practica/reportes')?.component).toBe(PracticaReportes);
     expect(ruta(demo, 'reporte')?.component).toBe(ReporteSemana);
+    expect(ruta(demo, 'reportes/nuevo')?.component).toBe(NuevoReporte);
     for (const path of REPORTES) {
       expect(ruta(demo, path)?.providers ?? [], path).toEqual([]);
     }

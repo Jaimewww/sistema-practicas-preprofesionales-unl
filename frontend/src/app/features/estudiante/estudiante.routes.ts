@@ -7,6 +7,7 @@ import { EstudianteMock } from './estudiante.mock';
 import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
 import { MisPracticas } from './mis-practicas';
+import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
 import { PlanInformeHttp } from './plan-informe.http';
@@ -106,10 +107,11 @@ export function rutasEstudiante(useMock: boolean): Routes {
             migas: [INICIO, PRACTICAS, MI_PRACTICA, { texto: 'Plan de actividades' }],
           },
         },
-        // E4 reutiliza el componente existente (también sigue en /reportes/nuevo).
+        // E4: en demo reutiliza el componente existente (también sigue en /reportes/nuevo).
         {
           path: 'reportes/nuevo',
-          component: NuevoReporte,
+          component: pantalla(useMock, NuevoReporte, NuevoReporteReal),
+          providers: reportes,
           title: 'Registrar horas · Prácticas UNL',
           data: {
             titulo: 'Registrar horas',
