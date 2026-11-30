@@ -32,17 +32,25 @@ DTOs ni ``PermissionDenied`` (T025). El permiso se falla cerrado con
 ``ValidationError`` en la clave de actor.
 """
 
+from decimal import Decimal, InvalidOperation
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Max
 
 from apps.actividades.models import (
+    MENSAJE_EVALUACION_UNICA,
     MENSAJE_OBSERVACION,
+    MENSAJE_PORCENTAJE_RANGO,
+    PORCENTAJE_MAXIMO,
+    PORCENTAJE_MINIMO,
     ConfirmacionEntidad,
+    EvaluacionFinal,
     InformeEstudiante,
     InformeFinal,
     PlanActividades,
     Validacion,
+    calcular_resultado_evaluacion,
 )
 from apps.practicas.models import AsignacionTutor, Practica
 from apps.practicas.services import (
@@ -115,6 +123,34 @@ MENSAJE_ESTADO_DECISION_INFORME = (
 MENSAJE_TUTOR_INFORME = (
     "Solo el tutor académico activo de la práctica puede validar su informe final "
     "del estudiante."
+)
+MENSAJE_PRACTICA_EVALUACION = (
+    "La práctica debe estar guardada para registrar la evaluación final."
+)
+MENSAJE_TUTOR_EVALUACION = (
+    "Solo el tutor académico activo de la práctica puede registrar su evaluación final."
+)
+MENSAJE_ESTADO_EVALUACION = (
+    "Transición no permitida: la práctica está en «{estado}» y solo se evalúa "
+    "con la práctica «en_revision_final»."
+)
+MENSAJE_FALTA_INFORME_EXTERNO = (
+    "No se puede registrar la evaluación final: falta el informe externo del "
+    "tutor de la entidad."
+)
+MENSAJE_FALTA_INFORME_VINCULACION = (
+    "No se puede registrar la evaluación final: falta el informe del proyecto "
+    "de vinculación."
+)
+MENSAJE_FALTA_INFORME_ESTUDIANTE = (
+    "No se puede registrar la evaluación final: falta el informe final del "
+    "estudiante validado."
+)
+MENSAJE_PORCENTAJE_INVALIDO = (
+    "El porcentaje de desempeño debe ser un número entre 0 y 100."
+)
+MENSAJE_PORCENTAJE_DECIMALES = (
+    "El porcentaje de desempeño admite como máximo dos decimales."
 )
 
 
@@ -593,3 +629,90 @@ def devolver_informe_estudiante(*, informe, autor, observacion):
         bloqueado.estado = InformeEstudiante.Estado.DEVUELTO
         bloqueado.save(update_fields=["estado"])
     return bloqueado
+
+
+def _normalizar_porcentaje(porcentaje) -> Decimal:
+    """Convierte y valida el porcentaje de desempeño en ``[0, 100]`` con <= 2 decimales."""
+    if isinstance(porcentaje, bool) or porcentaje is None:
+        raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_INVALIDO]})
+    if isinstance(porcentaje, Decimal):
+        valor = porcentaje
+    elif isinstance(porcentaje, int):
+        valor = Decimal(porcentaje)
+    elif isinstance(porcentaje, (str, float)):
+        try:
+            valor = Decimal(str(porcentaje).strip())
+        except InvalidOperation:
+            raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_INVALIDO]}) from None
+    else:
+        raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_INVALIDO]})
+    if not valor.is_finite():
+        raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_INVALIDO]})
+    if valor < PORCENTAJE_MINIMO or valor > PORCENTAJE_MAXIMO:
+        raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_RANGO]})
+    exponente = valor.normalize().as_tuple().exponent
+    if isinstance(exponente, int) and exponente < -2:
+        raise ValidationError({"porcentaje": [MENSAJE_PORCENTAJE_DECIMALES]})
+    return valor.quantize(Decimal("0.01"))
+
+
+def registrar_evaluacion_final(*, practica, autor, porcentaje):
+    """Registra la evaluación final de la práctica (RF-17, HU-11, C-11).
+
+    Solo el tutor académico activo asignado a la práctica (clave ``autor``) y
+    solo con la práctica «en revisión final» (clave ``estado``). Exige que no
+    exista ya una evaluación final (clave ``evaluacion``), que el último informe
+    final del estudiante esté «validado» (clave ``informe_estudiante``) y que
+    exista el informe externo correspondiente (clave ``informe_externo``): el
+    informe del tutor de la entidad en prácticas laborales y el informe del
+    proyecto de vinculación en prácticas comunitarias (HU-11 #3, ``spec.md``
+    aclaración Art. 337/339). Mientras no exista persistencia para el informe
+    del proyecto de vinculación (P-01 abierta), una práctica comunitaria sin
+    ese requisito se rechaza sin crear evaluación.
+
+    ``resultado`` lo calcula el servicio según el Art. 339 («aprobada» desde
+    70 % y «no_aprobada» por debajo; 69,99 % es «no_aprobada») y ``fecha`` la
+    asigna la base. No cambia ``Practica.estado`` ni escribe ``HistorialEstado``:
+    el cierre es RF-09.
+    """
+    fila = _autor_guardado(autor)
+    if not getattr(practica, "pk", None):
+        raise ValidationError({"practica": [MENSAJE_PRACTICA_EVALUACION]})
+    with transaction.atomic():
+        bloqueada = _practica_bloqueada(practica.pk)
+        _exigir_tutor(fila, bloqueada.pk, MENSAJE_TUTOR_EVALUACION)
+        if bloqueada.estado != Practica.Estado.EN_REVISION_FINAL:
+            raise ValidationError(
+                {
+                    "estado": [
+                        MENSAJE_ESTADO_EVALUACION.format(estado=bloqueada.estado)
+                    ]
+                }
+            )
+        if EvaluacionFinal.objects.filter(practica_id=bloqueada.pk).exists():
+            raise ValidationError({"evaluacion": [MENSAJE_EVALUACION_UNICA]})
+        if not InformeFinal.objects.filter(practica_id=bloqueada.pk).exists():
+            mensaje_informe = (
+                MENSAJE_FALTA_INFORME_VINCULACION
+                if bloqueada.tipo == Practica.Tipo.COMUNITARIA
+                else MENSAJE_FALTA_INFORME_EXTERNO
+            )
+            raise ValidationError({"informe_externo": [mensaje_informe]})
+        ultimo_informe = _ultimo_informe_estudiante(bloqueada.pk)
+        if (
+            ultimo_informe is None
+            or ultimo_informe.estado != InformeEstudiante.Estado.VALIDADO
+        ):
+            raise ValidationError(
+                {"informe_estudiante": [MENSAJE_FALTA_INFORME_ESTUDIANTE]}
+            )
+        valor = _normalizar_porcentaje(porcentaje)
+        evaluacion = EvaluacionFinal(
+            practica=bloqueada,
+            porcentaje=valor,
+            resultado=calcular_resultado_evaluacion(valor),
+            autor=fila,
+        )
+        evaluacion.full_clean()
+        evaluacion.save()
+    return evaluacion

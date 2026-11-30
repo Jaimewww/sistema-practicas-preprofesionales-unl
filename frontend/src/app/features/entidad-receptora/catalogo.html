@@ -1,0 +1,55 @@
+@let e = estado();
+@if (e.tipo === 'exito') {
+  @let lista = visibles();
+  <div class="grilla">
+    <app-tarjeta titulo="Entidades receptoras" sub="Catálogo consultivo: sin registro, edición ni firma." [span]="12">
+      <div class="filtros" role="search" aria-label="Filtros del catálogo">
+        <label for="f-ins">Instrumento
+          <select id="f-ins" (change)="instrumento.set($any(valor($event)))">
+            <option value="" [selected]="instrumento() === ''">Todos</option>
+            @for (i of instrumentos; track i[0]) { <option [value]="i[0]" [selected]="i[0] === instrumento()">{{ i[1] }}</option> }
+          </select>
+        </label>
+        <label for="f-vig">Vigencia
+          <select id="f-vig" (change)="vigencia.set($any(valor($event)))">
+            <option value="" [selected]="vigencia() === ''">Todas</option>
+            <option value="vigente" [selected]="vigencia() === 'vigente'">Vigente</option>
+            <option value="vencido" [selected]="vigencia() === 'vencido'">Vencido</option>
+          </select>
+        </label>
+        <div class="campo-contador">
+          <label for="f-pv">Prácticas vigentes mínimas</label>
+          <app-contador etiqueta="Prácticas vigentes mínimas" idControl="f-pv" [min]="0" [max]="50" [ngModel]="minimo()" (ngModelChange)="minimo.set($event ?? 0)" />
+        </div>
+        <button type="button" class="boton-secundario" (click)="limpiar()">Limpiar</button>
+      </div>
+      <p class="demo" id="conteo" role="status" aria-live="polite"><strong>{{ lista.length }}</strong> {{ lista.length === 1 ? 'entidad' : 'entidades' }} · vigencia calculada al {{ hoy }} · solo consulta</p>
+      @if (lista.length) {
+        <div class="tabla-marco">
+          <table class="tbl">
+            <caption class="sr-only">Entidades receptoras con su instrumento y vigencia</caption>
+            <thead>
+              <tr><th scope="col">Entidad receptora</th><th scope="col">Instrumento</th><th scope="col">Vigencia (desde / hasta)</th><th scope="col">Vigencia</th><th scope="col">Prácticas vigentes</th><th scope="col">Detalle</th></tr>
+            </thead>
+            <tbody>
+              @for (f of lista; track f.entidad.id) {
+                <tr>
+                  <td><strong>{{ f.entidad.nombre }}</strong></td>
+                  <td>{{ textoInstrumento(f.entidad) }}<small>{{ f.entidad.referencia }}</small></td>
+                  <td>{{ fecha(f.entidad.vigenciaDesde) }}<small>hasta {{ fecha(f.entidad.vigenciaHasta) }}</small></td>
+                  <td><app-insignia [tipo]="tipoVigencia(f.vigente)" [texto]="textoVigencia(f.vigente)" /></td>
+                  <td><strong>{{ f.practicasVigentes }}</strong></td>
+                  <td><a class="boton-secundario" routerLink="/entidad-receptora/entidad" [queryParams]="{ e: f.entidad.id }" [attr.aria-label]="'Ver detalle de ' + f.entidad.nombre">Ver detalle</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-vacio titulo="Sin entidades para esos filtros" texto="Cambie el instrumento, la vigencia o el mínimo de prácticas." />
+      }
+    </app-tarjeta>
+  </div>
+} @else {
+  <app-estado-pantalla [estado]="e" vacioTitulo="Aún no hay entidades" vacioTexto="Cuando existan entidades receptoras las verá aquí." />
+}

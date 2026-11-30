@@ -30,7 +30,7 @@ no hay ciclo de espera entre las tres escrituras.
 """
 
 from collections.abc import Mapping
-from typing import cast
+from typing import NoReturn, cast
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -46,14 +46,18 @@ from apps.actividades.serializers import (
     MENSAJE_CAMPO_NO_ADMITIDO_DEVOLVER,
     MENSAJE_CUERPO_PLAN,
     EnvioPlanSerializer,
+    EvaluacionFinalSerializer,
     PlanActividadesSerializer,
+    RegistrarEvaluacionFinalSerializer,
 )
 from apps.actividades.services import (
     MENSAJE_ESTUDIANTE,
     MENSAJE_TUTOR,
+    MENSAJE_TUTOR_EVALUACION,
     aprobar_plan,
     devolver_plan,
     enviar_plan,
+    registrar_evaluacion_final,
 )
 from apps.practicas.models import AsignacionTutor, Practica
 from apps.seguridad.permissions import (
@@ -330,3 +334,146 @@ class DevolverPlanView(SinFilaEs401, APIView):
             except DjangoValidationError as error:
                 _traducir(error, clase_estado=PlanNoEnRevision)
         return Response(_proyectar(plan))
+
+
+SoloTutorAcademicoEvaluacion = rol_requerido(
+    Usuario.Rol.TUTOR_ACADEMICO, mensaje=MENSAJE_TUTOR_EVALUACION
+)
+
+
+class PracticaNoEnRevisionFinalEvaluacion(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "practica_no_en_revision_final"
+
+
+class EvaluacionYaRegistrada(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "evaluacion_ya_registrada"
+
+
+class FaltaInformeExterno(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "falta_informe_externo"
+
+
+class FaltaInformeEstudiante(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "falta_informe_estudiante"
+
+
+class EvaluacionSinTraduccion(APIException):
+    """Clave de dominio no prevista: 500 de fallo cerrado, sin exponer detalles."""
+
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    default_detail = "Ocurrió un error inesperado."
+    default_code = "error_interno"
+
+
+CLAVES_EVALUACION = frozenset(
+    {
+        "practica",
+        "autor",
+        "estado",
+        "evaluacion",
+        "informe_externo",
+        "informe_estudiante",
+        "porcentaje",
+    }
+)
+
+
+def _traducir_evaluacion(error) -> NoReturn:
+    """Traduce el ``ValidationError`` de ``registrar_evaluacion_final`` por claves."""
+    mensajes = cast("dict[str, list[str]]", error.message_dict)
+    if set(mensajes) - CLAVES_EVALUACION:
+        raise EvaluacionSinTraduccion() from None
+    if "estado" in mensajes:
+        raise PracticaNoEnRevisionFinalEvaluacion(mensajes["estado"][0]) from None
+    if "evaluacion" in mensajes:
+        raise EvaluacionYaRegistrada(mensajes["evaluacion"][0]) from None
+    if "informe_externo" in mensajes:
+        raise FaltaInformeExterno(mensajes["informe_externo"][0]) from None
+    if "informe_estudiante" in mensajes:
+        raise FaltaInformeEstudiante(mensajes["informe_estudiante"][0]) from None
+    if "practica" in mensajes:
+        raise NotFound(mensajes["practica"][0]) from None
+    if "autor" in mensajes:
+        raise PermissionDenied(mensajes["autor"][0]) from None
+    if "porcentaje" in mensajes:
+        raise serializers.ValidationError(
+            {"porcentaje": mensajes["porcentaje"]}
+        ) from None
+    raise EvaluacionSinTraduccion() from None
+
+
+class EvaluacionFinalView(SinFilaEs401, APIView):
+    """``POST /api/v1/practicas/{id}/evaluacion/`` (RF-17, HU-11, C-11).
+
+    Adaptador HTTP fino de ``registrar_evaluacion_final``: solo el tutor
+    académico con asignación activa sobre la práctica registra el desempeño en
+    porcentaje (0 a 100, hasta dos decimales). El servidor calcula ``resultado``
+    («aprobada» desde 70 %, «no_aprobada» por debajo), fija ``autor`` y
+    ``fecha``, y no cambia ``Practica.estado`` ni escribe ``HistorialEstado``.
+    """
+
+    permission_classes = (SoloTutorAcademicoEvaluacion, PermitirPracticaVisible)
+
+    @extend_schema(
+        summary="Registrar la evaluación final de una práctica",
+        request=RegistrarEvaluacionFinalSerializer,
+        responses={
+            201: EvaluacionFinalSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "Cuerpo que no es objeto JSON, campo no admitido (solo se "
+                    "acepta `porcentaje`), o `porcentaje` ausente, no numérico, "
+                    "fuera de [0, 100] o con más de dos decimales."
+                )
+            ),
+            401: OpenApiResponse(
+                description=(
+                    "Sin actor autenticado o cuenta inactiva (`no_autenticado`)."
+                )
+            ),
+            403: OpenApiResponse(
+                description=(
+                    "El actor no es tutor académico (`permiso_denegado`)."
+                )
+            ),
+            404: OpenApiResponse(
+                description=(
+                    "La práctica no existe o no está asignada activamente al "
+                    "tutor (`no_encontrado`); ambos casos responden igual."
+                )
+            ),
+            409: OpenApiResponse(
+                description=(
+                    "La práctica no está «en revisión final» "
+                    "(`practica_no_en_revision_final`), ya tiene evaluación "
+                    "final (`evaluacion_ya_registrada`), falta el informe "
+                    "externo o del proyecto de vinculación "
+                    "(`falta_informe_externo`) o falta el informe final del "
+                    "estudiante validado (`falta_informe_estudiante`)."
+                )
+            ),
+        },
+    )
+    def post(self, request, practica_id):
+        practica = practicas_visibles_para(request.user).filter(pk=practica_id).first()
+        if practica is None:
+            raise NotFound()
+        self.check_object_permissions(request, practica)
+        entrada = RegistrarEvaluacionFinalSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            evaluacion = registrar_evaluacion_final(
+                practica=practica,
+                autor=request.user,
+                porcentaje=entrada.validated_data["porcentaje"],
+            )
+        except DjangoValidationError as error:
+            _traducir_evaluacion(error)
+        return Response(
+            EvaluacionFinalSerializer(evaluacion).data,
+            status=status.HTTP_201_CREATED,
+        )
