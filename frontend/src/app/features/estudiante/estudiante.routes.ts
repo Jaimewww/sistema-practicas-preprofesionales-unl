@@ -7,6 +7,7 @@ import { EstudianteMock } from './estudiante.mock';
 import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
 import { MisPracticas } from './mis-practicas';
+import { MisPracticasReal } from './mis-practicas-real';
 import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
@@ -57,7 +58,7 @@ export function rutasEstudiante(useMock: boolean): Routes {
         },
         {
           path: 'mis-practicas',
-          component: MisPracticas,
+          component: pantalla(useMock, MisPracticas, MisPracticasReal),
           title: 'Mis prácticas · Prácticas UNL',
           data: {
             titulo: 'Mis prácticas',

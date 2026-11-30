@@ -3,6 +3,8 @@ import { Route } from '@angular/router';
 import { NuevoReporte } from '../reportes/nuevo-reporte';
 import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
+import { MisPracticas } from './mis-practicas';
+import { MisPracticasReal } from './mis-practicas-real';
 import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
@@ -66,7 +68,7 @@ describe('Rutas del estudiante según environment.useMock', () => {
     rutas.find((r) => r.path === path);
   const PLAN = ['plan', 'practica/plan', 'informe-final'];
   const REPORTES = ['practica/reportes', 'reporte', 'reportes/nuevo'];
-  const CON_REAL = [...PLAN, ...REPORTES];
+  const CON_REAL = [...PLAN, ...REPORTES, 'mis-practicas'];
 
   it('el modo real conserva exactamente las mismas rutas que el simulado', () => {
     expect(real.map((r) => r.path)).toEqual(demo.map((r) => r.path));
@@ -106,6 +108,11 @@ describe('Rutas del estudiante según environment.useMock', () => {
     for (const path of REPORTES) {
       expect(ruta(demo, path)?.providers ?? [], path).toEqual([]);
     }
+  });
+
+  it('Mis prácticas usa en real la lista del API y en simulado la del prototipo', () => {
+    expect(ruta(real, 'mis-practicas')?.component).toBe(MisPracticasReal);
+    expect(ruta(demo, 'mis-practicas')?.component).toBe(MisPracticas);
   });
 
   it('las demás pantallas del estudiante no cambian de componente entre modos', () => {
