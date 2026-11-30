@@ -91,6 +91,8 @@ Cada aporte entrega **una funcionalidad nueva** con: endpoint, tests (test-first
 | `200` + `data` con una tarjeta (`id`, `estudiante_id`, `tipo`, `subtipo`, `estado`, `horas_requeridas`) | Detalle de una práctica visible |
 | `404 no_encontrado` | El detalle no existe **o** está fuera del alcance del actor; las dos respuestas son idénticas |
 
+En ambas lecturas, el estudiante autenticado puede pedir `?vista=estudiante` para ampliar la tarjeta de sus propias prácticas. Se agregan `periodo` (con fechas), `entidad`, `tutor_academico` vigente, `tutor_entidad` y `fecha_inicio_real`. Los valores aún no registrados aparecen como `null`. No devuelve la semana actual ni las horas acumuladas; para las horas, usá `/api/v1/practicas/<id>/horas/`. Para cualquier otro rol, sin el parámetro o con otro valor, la tarjeta base no cambia.
+
 El contrato queda en `/api/v1/schema/` y `/api/v1/docs/` (Swagger), con 200 y 404 documentados para el detalle; con `DEBUG` apagado ambos exigen un access token (§10). Las rutas de demo equivalentes (lista y detalle con `{"practicas": [...]}`) **se retiraron**.
 
 Desde C-03 (#157) los reportes de una práctica se leen en la API real con `GET /api/v1/practicas/<id>/reportes/` y `GET /api/v1/reportes/<id>/` (§5, «Lectura de reportes y evidencias»), con el mismo alcance de filas; el tutor académico sigue viendo su cola de reportes en revisión con `GET /api/v1/pendientes/` (§5.1).
