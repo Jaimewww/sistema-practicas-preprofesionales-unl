@@ -1,0 +1,111 @@
+/// <reference types="vitest/globals" />
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { apiErrorInterceptor } from '../../core/api/api-error.interceptor';
+import type { ApiError } from '../../core/api/envelope';
+import { authInterceptor } from '../../core/auth/auth.interceptor';
+import { TutorAcademicoHttp } from './tutor-academico.http';
+
+describe('TutorAcademicoHttp', () => {
+  let servicio: TutorAcademicoHttp;
+  let http: HttpTestingController;
+  const base = environment.apiBaseUrl;
+  const ok = <T>(data: T) => ({ success: true, message: '', data, errors: null, meta: {} });
+  const fallo = (code: string, detail: string, errors: unknown = { code, detail }) => ({ success: false, message: detail, data: null, errors, meta: {} });
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [TutorAcademicoHttp, provideHttpClient(withInterceptors([authInterceptor, apiErrorInterceptor])), provideHttpClientTesting()],
+    });
+    servicio = TestBed.inject(TutorAcademicoHttp);
+    http = TestBed.inject(HttpTestingController);
+  });
+  afterEach(() => http.verify());
+
+  it('pendientes: GET /pendientes/ deriva el tipo de la clave y conserva el orden', async () => {
+    const p = firstValueFrom(servicio.pendientes());
+    const req = http.expectOne(`${base}/pendientes/`);
+    expect(req.request.method).toBe('GET');
+    req.flush(
+      ok([
+        { clave: 'informe-4', id: 4, practica_id: 2, version: 1, estado: 'en_revision' },
+        { id: 9, practica_id: 3, semana: 5, horas_reportadas: 20, estado: 'en_revision' },
+      ]),
+    );
+    const lista = await p;
+    expect(lista.map((x) => x.tipo)).toEqual(['informe', 'reporte']);
+    expect(lista[0]).toMatchObject({ clave: 'informe-4', id: 4 });
+    expect(lista[1]).toMatchObject({ id: 9, semana: 5 });
+  });
+
+  it('reporte: GET /reportes/{id}/', async () => {
+    const p = firstValueFrom(servicio.reporte(9));
+    const req = http.expectOne(`${base}/reportes/9/`);
+    expect(req.request.method).toBe('GET');
+    req.flush(ok({ id: 9, semana: 5, horas_reportadas: 20, estado: 'en_revision', fecha_registro: '2026-05-01', devolucion: null, actividades: 'x', version: 1, evidencias: [], devoluciones: [] }));
+    expect((await p).actividades).toBe('x');
+  });
+
+  it('informe: GET /practicas/{id}/informe-final/ y el 404 llega como ApiError', async () => {
+    const p = firstValueFrom(servicio.informe(2));
+    const req = http.expectOne(`${base}/practicas/2/informe-final/`);
+    expect(req.request.method).toBe('GET');
+    req.flush(fallo('no_encontrado', 'No existe.'), { status: 404, statusText: 'Not Found' });
+    const e = (await p.catch((x) => x)) as ApiError;
+    expect(e.status).toBe(404);
+  });
+
+  it('reporte validar: POST sin observación', async () => {
+    const p = firstValueFrom(servicio.decidirReporte(9, 'validar'));
+    const req = http.expectOne(`${base}/reportes/9/validar/`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush(ok({}));
+    await p;
+  });
+
+  it('reporte devolver: POST con {observacion}', async () => {
+    const p = firstValueFrom(servicio.decidirReporte(9, 'devolver', 'Falta evidencia'));
+    const req = http.expectOne(`${base}/reportes/9/devolver/`);
+    expect(req.request.body).toEqual({ observacion: 'Falta evidencia' });
+    req.flush(ok({}));
+    await p;
+  });
+
+  it('informe validar y devolver', async () => {
+    const v = firstValueFrom(servicio.decidirInforme(4, 'validar'));
+    const r1 = http.expectOne(`${base}/informes-estudiante/4/validar/`);
+    expect(r1.request.body).toBeNull();
+    r1.flush(ok({}));
+    await v;
+    const d = firstValueFrom(servicio.decidirInforme(4, 'devolver', 'Corregir'));
+    const r2 = http.expectOne(`${base}/informes-estudiante/4/devolver/`);
+    expect(r2.request.body).toEqual({ observacion: 'Corregir' });
+    r2.flush(ok({}));
+    await d;
+  });
+
+  it.each([
+    [409, 'reporte_no_en_revision'],
+    [403, 'prohibido'],
+    [404, 'no_encontrado'],
+  ])('mapea el %i a ApiError', async (status, code) => {
+    const p = firstValueFrom(servicio.decidirReporte(9, 'validar'));
+    http.expectOne(`${base}/reportes/9/validar/`).flush(fallo(code, 'Mensaje del servidor.'), { status, statusText: 'x' });
+    const e = (await p.catch((x) => x)) as ApiError;
+    expect(e.status).toBe(status);
+    expect(e.code).toBe(code);
+    expect(e.detail).toBe('Mensaje del servidor.');
+  });
+
+  it('400 expone errors.observacion en campos', async () => {
+    const p = firstValueFrom(servicio.decidirReporte(9, 'devolver', ''));
+    http.expectOne(`${base}/reportes/9/devolver/`).flush(fallo('validacion', 'Datos inválidos', { observacion: ['Obligatoria.'] }), { status: 400, statusText: 'Bad' });
+    const e = (await p.catch((x) => x)) as ApiError;
+    expect(e.status).toBe(400);
+    expect(e.campos['observacion']).toBeTruthy();
+  });
+});
