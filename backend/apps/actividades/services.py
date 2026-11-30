@@ -138,6 +138,10 @@ MENSAJE_FALTA_INFORME_EXTERNO = (
     "No se puede registrar la evaluación final: falta el informe externo del "
     "tutor de la entidad."
 )
+MENSAJE_FALTA_INFORME_VINCULACION = (
+    "No se puede registrar la evaluación final: falta el informe del proyecto "
+    "de vinculación."
+)
 MENSAJE_FALTA_INFORME_ESTUDIANTE = (
     "No se puede registrar la evaluación final: falta el informe final del "
     "estudiante validado."
@@ -658,10 +662,13 @@ def registrar_evaluacion_final(*, practica, autor, porcentaje):
     Solo el tutor académico activo asignado a la práctica (clave ``autor``) y
     solo con la práctica «en revisión final» (clave ``estado``). Exige que no
     exista ya una evaluación final (clave ``evaluacion``), que el último informe
-    final del estudiante esté «validado» (clave ``informe_estudiante``) y, en
-    prácticas laborales, que exista el informe externo del tutor de la entidad
-    (clave ``informe_externo``); las prácticas comunitarias no tienen tutor de
-    entidad (data-model.md) y no dependen del informe externo.
+    final del estudiante esté «validado» (clave ``informe_estudiante``) y que
+    exista el informe externo correspondiente (clave ``informe_externo``): el
+    informe del tutor de la entidad en prácticas laborales y el informe del
+    proyecto de vinculación en prácticas comunitarias (HU-11 #3, ``spec.md``
+    aclaración Art. 337/339). Mientras no exista persistencia para el informe
+    del proyecto de vinculación (P-01 abierta), una práctica comunitaria sin
+    ese requisito se rechaza sin crear evaluación.
 
     ``resultado`` lo calcula el servicio según el Art. 339 («aprobada» desde
     70 % y «no_aprobada» por debajo; 69,99 % es «no_aprobada») y ``fecha`` la
@@ -684,11 +691,13 @@ def registrar_evaluacion_final(*, practica, autor, porcentaje):
             )
         if EvaluacionFinal.objects.filter(practica_id=bloqueada.pk).exists():
             raise ValidationError({"evaluacion": [MENSAJE_EVALUACION_UNICA]})
-        if (
-            bloqueada.tipo == Practica.Tipo.LABORAL
-            and not InformeFinal.objects.filter(practica_id=bloqueada.pk).exists()
-        ):
-            raise ValidationError({"informe_externo": [MENSAJE_FALTA_INFORME_EXTERNO]})
+        if not InformeFinal.objects.filter(practica_id=bloqueada.pk).exists():
+            mensaje_informe = (
+                MENSAJE_FALTA_INFORME_VINCULACION
+                if bloqueada.tipo == Practica.Tipo.COMUNITARIA
+                else MENSAJE_FALTA_INFORME_EXTERNO
+            )
+            raise ValidationError({"informe_externo": [mensaje_informe]})
         ultimo_informe = _ultimo_informe_estudiante(bloqueada.pk)
         if (
             ultimo_informe is None

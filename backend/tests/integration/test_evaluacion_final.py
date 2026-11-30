@@ -203,7 +203,7 @@ class EvaluacionFinalApiTests(TestCase):
         self.assertEqual(body["data"]["resultado"], "no_aprobada")
         self.assertEqual(body["data"]["autor_id"], self.tutor.pk)
 
-    def test_comunitaria_sin_informe_externo_se_evalua_201(self):
+    def test_comunitaria_sin_informe_vinculacion_responde_409_sin_crear_evaluacion(self):
         practica = self._crear_practica(
             tipo=Practica.Tipo.COMUNITARIA, con_informe_externo=False
         )
@@ -212,9 +212,10 @@ class EvaluacionFinalApiTests(TestCase):
         resp = self._post(client, practica.pk, {"porcentaje": 92.5})
         body = resp.json()
 
-        self.assertEqual(resp.status_code, 201)
-        self.assertEqual(body["data"]["porcentaje"], "92.50")
-        self.assertEqual(body["data"]["resultado"], "aprobada")
+        self.assertEqual(resp.status_code, 409)
+        self.assertFalse(body["success"])
+        self.assertEqual(body["errors"]["code"], "falta_informe_externo")
+        self.assertEqual(EvaluacionFinal.objects.filter(practica=practica).count(), 0)
 
     def test_laboral_sin_informe_externo_responde_409(self):
         practica = self._crear_practica(con_informe_externo=False)

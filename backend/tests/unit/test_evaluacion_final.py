@@ -319,13 +319,17 @@ class RegistrarEvaluacionFinalServiceTests(
         self.assertEqual(evaluacion.resultado, EvaluacionFinal.Resultado.NO_APROBADA)
         self.assertEqual(evaluacion.autor_id, self.tutor.pk)
 
-    def test_comunitaria_se_evalua_sin_informe_externo(self):
+    def test_comunitaria_sin_informe_vinculacion_se_rechaza_sin_crear_evaluacion(self):
         practica = self._crear_practica_comunitaria()
-        evaluacion = registrar_evaluacion_final(
-            practica=practica, autor=self.tutor, porcentaje=85
+        with self.assertRaises(ValidationError) as ctx:
+            registrar_evaluacion_final(
+                practica=practica, autor=self.tutor, porcentaje=85
+            )
+        self.assertIn("informe_externo", ctx.exception.message_dict)
+        self.assertIn(
+            "proyecto de vinculación", ctx.exception.message_dict["informe_externo"][0]
         )
-        self.assertEqual(evaluacion.porcentaje, Decimal("85.00"))
-        self.assertEqual(evaluacion.resultado, EvaluacionFinal.Resultado.APROBADA)
+        self.assertEqual(EvaluacionFinal.objects.filter(practica=practica).count(), 0)
 
     def test_laboral_sin_informe_externo_se_rechaza(self):
         practica = self._crear_practica_laboral(con_informe_externo=False)

@@ -451,9 +451,9 @@ class EvaluacionFinalView(SinFilaEs401, APIView):
                     "La práctica no está «en revisión final» "
                     "(`practica_no_en_revision_final`), ya tiene evaluación "
                     "final (`evaluacion_ya_registrada`), falta el informe "
-                    "externo en práctica laboral (`falta_informe_externo`) o "
-                    "falta el informe final del estudiante validado "
-                    "(`falta_informe_estudiante`)."
+                    "externo o del proyecto de vinculación "
+                    "(`falta_informe_externo`) o falta el informe final del "
+                    "estudiante validado (`falta_informe_estudiante`)."
                 )
             ),
         },
