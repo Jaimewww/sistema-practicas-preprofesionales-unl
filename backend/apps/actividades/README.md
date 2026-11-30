@@ -380,3 +380,10 @@ práctica a «en curso». Solo la última versión cuenta como «revisado».
 
 Sumar los planes en revisión a la cola `GET /api/v1/pendientes/` del tutor
 (brecha 5 de `docs/matriz-front-api.md`).
+
+## Evaluación final (RF-17, HU-11, C-11)
+
+- **Modelo**: `EvaluacionFinal` (`backend/apps/actividades/models.py`, migración `0007_evaluacion_final.py`) con `practica` (única por práctica), `porcentaje` (`Decimal(5,2)` en `[0, 100]`), `resultado` (`aprobada` desde `70 %`, `no_aprobada` por debajo; `69,99 %` no aprueba), `autor` y `fecha` automática. Respaldado con `UniqueConstraint` y `CheckConstraint` de rango y coherencia en la base.
+- **Servicio**: `registrar_evaluacion_final(practica=, autor=, porcentaje=)` (`backend/apps/actividades/services.py`). Exige tutor académico activo asignado, práctica `en_revision_final`, ausencia de evaluación previa, informe externo (`InformeFinal`) **solo en prácticas laborales**, y última versión de `InformeEstudiante` en estado `validado`. No cambia `Practica.estado` ni escribe `HistorialEstado`.
+- **Vista y DTOs**: `EvaluacionFinalView` (`apps/actividades/api.py`), `RegistrarEvaluacionFinalSerializer` (único campo autorizado: `porcentaje`) y `EvaluacionFinalSerializer` (`apps/actividades/serializers.py`). Ruta para `backend/config/urls.py`: `POST /api/v1/practicas/<int:practica_id>/evaluacion/`. Contrato detallado en `docs/api.md` §5.5.
+- **Pruebas**: `backend/tests/unit/test_evaluacion_final.py` y `backend/tests/integration/test_evaluacion_final.py`.

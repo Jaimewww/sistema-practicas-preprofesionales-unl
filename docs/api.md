@@ -58,6 +58,10 @@ Todo error de la API DRF (`/api/v1/`, [ADR 0012](adr/0012-contrato-universal-de-
 | `409` | `practica_no_admite_plan` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/`, `/api/v1/planes/<id>/aprobar/` o `…/devolver/` con la práctica fuera de «asignada» y «en curso» (suspendida, en revisión final, cerrada o cancelada), §5.4 |
 | `409` | `plan_no_reenviable` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/` con la última versión «en revisión» o «aprobado»: solo se reenvía tras una devolución, §5.4 |
 | `409` | `plan_no_en_revision` | `Solicitud inválida.` | `POST /api/v1/planes/<id>/aprobar/` o `…/devolver/` sobre un plan que ya se decidió («aprobado» o «devuelto»), §5.4 |
+| `409` | `practica_no_en_revision_final` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/informe-final/` o `…/evaluacion/` cuando la práctica no está «en revisión final», §5.5 |
+| `409` | `falta_informe_externo` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/evaluacion/` en una práctica laboral que todavía no tiene informe externo registrado (`InformeFinal`), §5.5 |
+| `409` | `falta_informe_estudiante` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/evaluacion/` cuando falta el informe final del estudiante validado (`InformeEstudiante`), §5.5 |
+| `409` | `evaluacion_ya_registrada` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/evaluacion/` sobre una práctica que ya tiene evaluación final, §5.5 |
 | `422` | `dato_invalido` | `Solicitud inválida.` | Solo en las rutas del prototipo: JSON válido que viola una regla de negocio (evidencia > 5 MB o no PDF, RNF-05; devolución sin observación). En la API DRF la ayudantía > 10 h (RF-15, Art. 341) es `400` por campo |
 | `500` | `error_interno` | `Error interno del servidor.` | Error no previsto; sin detalles internos |
 
@@ -255,6 +259,25 @@ Orden de comprobación; la primera que falla responde y un rechazo no escribe na
 | 7 | `400` | — (`{campo: [textos]}`) | Solo `POST …/plan/`: cuerpo que no es objeto (`non_field_errors`), campo no admitido (`version`, `estado`…) o `contenido` ausente, nulo o vacío |
 | 8 | `409` | `plan_no_reenviable` | Solo `POST …/plan/`: la última versión está «en revisión» o «aprobado» |
 | 8 | `409` | `plan_no_en_revision` | Solo `aprobar`/`devolver`: el plan ya está «aprobado» o «devuelto» |
+
+### 5.5 Evaluación final de la práctica (C-11, RF-17, HU-11)
+
+`POST /api/v1/practicas/<id>/evaluacion/` persiste la evaluación final en `EvaluacionFinal` sobre el servicio `registrar_evaluacion_final` (`apps/actividades/services.py`, vista `EvaluacionFinalView` en `apps/actividades/api.py`).
+
+- **Campos autorizados de entrada (`RegistrarEvaluacionFinalSerializer`)**: exactamente `{"porcentaje": <decimal 0..100, máx. 2 decimales>}`. Cualquier otro campo (`resultado`, `autor`, `autor_id`, `fecha`, `practica_id`, etc.) responde `400` y nunca se ignora.
+- **DTO de salida (`EvaluacionFinalSerializer`, `201`)**: `{id, practica_id, porcentaje, resultado, autor_id, fecha}`. El servidor calcula `resultado` según el Art. 339 (`aprobada` desde `70.00 %` y `no_aprobada` por debajo; `69.99 %` es `no_aprobada`) y fija `autor_id` y `fecha`.
+- **Precondiciones**: la práctica debe estar «en revisión final», tener la última versión del informe final del estudiante (`InformeEstudiante`) en estado `validado` y, **solo en prácticas laborales**, tener el informe externo del tutor de la entidad (`InformeFinal`) registrado (las prácticas comunitarias no tienen tutor de entidad). Registrar la evaluación **no** cambia `Practica.estado` ni escribe `HistorialEstado` (el cierre es RF-09).
+
+| Paso | Respuesta | `errors.code` | Cuándo |
+| --- | --- | --- | --- |
+| 1 | `401` | `no_autenticado` | Sin token JWT válido o cuenta inactiva (`X-Rol` se ignora) |
+| 2 | `403` | `permiso_denegado` | El actor no tiene rol `tutor_academico` |
+| 3 | `404` | `no_encontrado` | La práctica no existe o no tiene asignación activa (`hasta` nulo) del tutor; ambos responden igual |
+| 4 | `400` | — (`{campo: [textos]}`) | Cuerpo no objeto JSON, campo no admitido, o `porcentaje` ausente, booleano, no numérico, fuera de `[0, 100]` o con más de 2 decimales |
+| 5 | `409` | `practica_no_en_revision_final` | La práctica no está en estado `en_revision_final` |
+| 6 | `409` | `evaluacion_ya_registrada` | La práctica ya tiene una evaluación final persistida |
+| 7 | `409` | `falta_informe_externo` | Práctica laboral sin informe externo (`InformeFinal`) registrado |
+| 8 | `409` | `falta_informe_estudiante` | Sin informe final del estudiante o con última versión no `validado` |
 
 ## 6. Validaciones implementadas (Ivett, #60)
 
