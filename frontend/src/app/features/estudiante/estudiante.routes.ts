@@ -12,7 +12,9 @@ import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
 import { PlanInformeHttp } from './plan-informe.http';
+import { PracticaEstudianteHttp } from './practica-estudiante.http';
 import { PracticaLayout } from './practica-layout';
+import { PracticaLayoutReal } from './practica-layout-real';
 import { PracticaPlan } from './practica-plan';
 import { PracticaPlanReal } from './practica-plan-real';
 import { PracticaReportes } from './practica-reportes';
@@ -45,6 +47,7 @@ const pantalla = (useMock: boolean, demo: Type<unknown>, real: Type<unknown>): T
 export function rutasEstudiante(useMock: boolean): Routes {
   const planInforme: Provider[] = useMock ? [] : [PlanInformeHttp];
   const reportes: Provider[] = useMock ? [] : [ReportesEstudianteHttp];
+  const practica: Provider[] = useMock ? [] : [PracticaEstudianteHttp];
   return [
     {
       path: '',
@@ -68,7 +71,8 @@ export function rutasEstudiante(useMock: boolean): Routes {
         // Datos de la práctica y pestañas compartidos por resumen, plan y reportes.
         {
           path: 'practica',
-          component: PracticaLayout,
+          component: pantalla(useMock, PracticaLayout, PracticaLayoutReal),
+          providers: practica,
           children: [
             {
               path: '',

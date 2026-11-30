@@ -9,6 +9,9 @@ import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
 import { PlanInformeHttp } from './plan-informe.http';
+import { PracticaEstudianteHttp } from './practica-estudiante.http';
+import { PracticaLayout } from './practica-layout';
+import { PracticaLayoutReal } from './practica-layout-real';
 import { PracticaPlan } from './practica-plan';
 import { PracticaPlanReal } from './practica-plan-real';
 import { PracticaReportes } from './practica-reportes';
@@ -69,6 +72,8 @@ describe('Rutas del estudiante según environment.useMock', () => {
   const PLAN = ['plan', 'practica/plan', 'informe-final'];
   const REPORTES = ['practica/reportes', 'reporte', 'reportes/nuevo'];
   const CON_REAL = [...PLAN, ...REPORTES, 'mis-practicas'];
+  /** El marco de la práctica es la primera hoja `practica`; la segunda es su resumen. */
+  const marco = (rutas: Route[]): Route | undefined => rutas.find((r) => r.path === 'practica' && r.children);
 
   it('el modo real conserva exactamente las mismas rutas que el simulado', () => {
     expect(real.map((r) => r.path)).toEqual(demo.map((r) => r.path));
@@ -115,9 +120,16 @@ describe('Rutas del estudiante según environment.useMock', () => {
     expect(ruta(demo, 'mis-practicas')?.component).toBe(MisPracticas);
   });
 
+  it('el marco de la práctica usa en real la cabecera del API con su adaptador', () => {
+    expect(marco(real)?.component).toBe(PracticaLayoutReal);
+    expect(marco(real)?.providers).toEqual([PracticaEstudianteHttp]);
+    expect(marco(demo)?.component).toBe(PracticaLayout);
+    expect(marco(demo)?.providers ?? []).toEqual([]);
+  });
+
   it('las demás pantallas del estudiante no cambian de componente entre modos', () => {
-    const otrasDemo = demo.filter((r) => !CON_REAL.includes(r.path ?? ''));
-    const otrasReal = real.filter((r) => !CON_REAL.includes(r.path ?? ''));
+    const otrasDemo = demo.filter((r) => !CON_REAL.includes(r.path ?? '') && r !== marco(demo));
+    const otrasReal = real.filter((r) => !CON_REAL.includes(r.path ?? '') && r !== marco(real));
     expect(otrasReal.map((r) => r.path)).toEqual(otrasDemo.map((r) => r.path));
     expect(otrasReal.map((r) => r.component)).toEqual(otrasDemo.map((r) => r.component));
   });
