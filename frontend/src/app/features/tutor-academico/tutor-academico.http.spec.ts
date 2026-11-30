@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { apiErrorInterceptor } from '../../core/api/api-error.interceptor';
 import type { ApiError } from '../../core/api/envelope';
+import { SesionService } from '../../core/auth/sesion.service';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { TutorAcademicoHttp } from './tutor-academico.http';
 
@@ -107,5 +108,49 @@ describe('TutorAcademicoHttp', () => {
     const e = (await p.catch((x) => x)) as ApiError;
     expect(e.status).toBe(400);
     expect(e.campos['observacion']).toBeTruthy();
+  });
+
+  describe('descargarEvidencia', () => {
+    const RUTA = '/api/v1/reportes/2/evidencias/5/';
+    const URL_OK = 'http://localhost:8000/api/v1/reportes/2/evidencias/5/';
+
+    it('GET blob a la URL completa sin duplicar /api/v1 y devuelve el blob', async () => {
+      TestBed.inject(SesionService).guardarTokens('tok-123');
+      const p = firstValueFrom(servicio.descargarEvidencia(RUTA));
+      const req = http.expectOne(URL_OK);
+      expect(req.request.url).not.toContain('/api/v1/api/v1');
+      expect(req.request.method).toBe('GET');
+      expect(req.request.responseType).toBe('blob');
+      expect(req.request.headers.get('Authorization')).toBe('Bearer tok-123');
+      const blob = new Blob(['%PDF'], { type: 'application/pdf' });
+      req.flush(blob);
+      expect(await p).toBe(blob);
+    });
+
+    it.each([
+      [403, 'No tienes permiso para descargar este archivo.'],
+      [404, 'El archivo ya no está disponible.'],
+      [401, 'Tu sesión terminó. Vuelve a iniciar sesión.'],
+      [500, 'No se pudo descargar el archivo.'],
+    ])('%i se traduce al mensaje del adaptador', async (status, detalle) => {
+      const p = firstValueFrom(servicio.descargarEvidencia(RUTA));
+      http.expectOne(URL_OK).flush(new Blob(['{}']), { status, statusText: 'x' });
+      const e = (await p.catch((x: ApiError) => x)) as ApiError;
+      expect(e.status).toBe(status);
+      expect(e.detail).toBe(detalle);
+    });
+
+    it('sin conexión (0) se traduce', async () => {
+      const p = firstValueFrom(servicio.descargarEvidencia(RUTA));
+      http.expectOne(URL_OK).error(new ProgressEvent('error'));
+      const e = (await p.catch((x: ApiError) => x)) as ApiError;
+      expect(e.detail).toBe('No se pudo conectar con el servidor.');
+    });
+
+    it.each(['https://evil.example/api/v1/x/', '//evil.example/x', 'reportes/2/', '', '/\\evil.example/x'])('rechaza %j sin enviar ninguna petición', async (ruta) => {
+      const e = (await firstValueFrom(servicio.descargarEvidencia(ruta)).catch((x: ApiError) => x)) as ApiError;
+      expect(e.detail).toBe('No se pudo descargar el archivo.');
+      http.expectNone(() => true);
+    });
   });
 });
