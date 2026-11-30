@@ -1,0 +1,32 @@
+<div class="grilla">
+  <app-tarjeta titulo="Fuera del MVP — proyecto R" sub="Solo consulta" [span]="12">
+    <app-aviso tipo="info">La gestión de convenios y cartas de compromiso corresponde a otro proyecto del banco (proyecto R) y la firman Rector y Decanos (Art. 342). Esta pantalla es <strong>solo de consulta</strong>: no ofrece registro, edición ni firma. Ver spec §4 «Fuera del alcance».</app-aviso>
+    <p class="demo nota">Los documentos y las instituciones de esta demostración son inventados.</p>
+  </app-tarjeta>
+  @let e = estado();
+  @if (e.tipo === 'exito') {
+    <app-tarjeta titulo="Convenios y cartas por entidad" [sub]="cantidad(e.datos.length)" [span]="12">
+      <div class="tabla-marco">
+        <table class="tbl">
+          <caption class="sr-only">Convenios y cartas de compromiso</caption>
+          <thead>
+            <tr><th scope="col">Entidad</th><th scope="col">Documento</th><th scope="col">Vigencia</th><th scope="col">Estado de aprobación</th><th scope="col">Alcance</th></tr>
+          </thead>
+          <tbody>
+            @for (f of e.datos; track f.entidad.id) {
+              <tr>
+                <td><strong>{{ f.entidad.nombre }}</strong></td>
+                <td>{{ textoInstrumento(f.entidad) }}<small>{{ f.entidad.referencia }}</small></td>
+                <td>{{ fecha(f.entidad.vigenciaDesde) }}<small>hasta {{ fecha(f.entidad.vigenciaHasta) }}</small></td>
+                <td><app-insignia [tipo]="tipoAprobacion(f.entidad.estadoAprobacion)" [texto]="textoAprobacion(f.entidad.estadoAprobacion)" /></td>
+                <td><span class="pill-tipo">Fuera del MVP — proyecto R</span></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </app-tarjeta>
+  } @else {
+    <app-estado-pantalla class="span-12" [estado]="e" vacioTitulo="Aún no hay documentos" vacioTexto="Cuando existan convenios o cartas los verá aquí." />
+  }
+</div>
