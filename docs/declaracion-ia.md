@@ -101,6 +101,12 @@ Las verificaciones de implementación de #53 y #61 siguen atribuidas a Codex seg
 
 **Firma de esta actualización:** pendiente de validación personal de Melissa Contento. La firma histórica siguiente se conserva y no se extiende a esta actualización.
 
+### Actualización 29/11/2026 — Backend RF-17 / C-11 (issue #155, PR #176)
+
+| Herramienta | Actividad | Alcance (qué hizo la IA / qué revisó el humano) | Revisión |
+| --- | --- | --- | --- |
+| Antigravity (Google DeepMind, asistente de desarrollo) | Implementación de la evaluación final real en backend (`EvaluacionFinal`, migración `0007`, servicio, DTOs, vista con OpenAPI, pruebas y documentación) | La IA revisó el issue #155, `spec.md`, `data-model.md` y el backend existente, propuso el plan e implementó el modelo, migración, servicio `registrar_evaluacion_final`, serializers, `EvaluacionFinalView`, 29 pruebas y la documentación de `docs/api.md` y `apps/actividades/README.md`. Yo definí las decisiones de negocio (exigir informe externo solo en prácticas laborales y exigir informe final del estudiante validado), confirmé el límite de no tocar `backend/config/urls.py` ni `backend/apps/practicas/api.py`, solicité commits atómicos excluyendo `entregables/` y pedí verificar y aplicar rebase sobre `origin/develop` actualizado antes de abrir el PR. | `manage.py check` sin observaciones, `makemigrations --check` limpio, prueba de migración ida y vuelta (`0007 → 0006 → 0007`) y 29 pruebas nuevas (unitarias, integración HTTP y OpenAPI) en verde. La revisión de Jaime, el cableado en `backend/config/urls.py` y la prueba cruzada quedan pendientes en el PR #176. |
+
 **Firma**: Melissa Contento
 
 ---
