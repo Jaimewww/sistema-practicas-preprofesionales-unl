@@ -172,6 +172,8 @@ curl -s -X POST -H 'Content-Type: application/json' \
 
 Cada detalle trae los campos legados `id`, `semana`, `horas_reportadas`, `estado`, `fecha_registro` y `devolucion` (§5.1), más `actividades` (vacío en el alta JSON), `version` (la vigente: la mayor de sus evidencias, o 1 sin ninguna), `evidencias` de todas las versiones y `devoluciones` (todas las devoluciones `{observacion, autor_id, fecha}`, de la más antigua a la última). Cada evidencia es `{id, version, autor_id, estado_revision, nombre, tamano_bytes, subida_en, descarga}`: `autor_id` es quien subió esa versión y `estado_revision` (`en_revision`, `validado` o `devuelto`) es el de esa versión.
 
+Ambas lecturas incluyen `confirmacion`: `null` si el reporte todavía no fue confirmado por un tutor de entidad, u objeto `{tutor_entidad_id, fecha}` con el ID del tutor que confirmó y la fecha ISO 8601. Esta confirmación es independiente de `estado` y no amplía el alcance de filas de las lecturas.
+
 `descarga` es la ruta autenticada `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/`, la única salida del archivo: no hay `MEDIA_URL` ni URL pública. Responde `200` con `Content-Type: application/pdf` como adjunto con el nombre original; sin token, `401 no_autenticado`; y una evidencia de una práctica fuera del alcance, de otro reporte, inexistente o cuyo archivo falta o no se puede leer responden el mismo `404 no_encontrado`.
 
 ### 5.1 Validación del reporte por el tutor académico (#122, RF-03, RF-04)
