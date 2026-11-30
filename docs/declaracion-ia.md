@@ -151,6 +151,8 @@ Actualización 29/11/2026 — pantallas de todos los roles en Angular: Claude Co
 
 Actualización 30/11/2026 — issue #184, pantalla real del tutor de entidad: Claude Code (Anthropic) implementó la lista de practicantes, los reportes por confirmar y la confirmación de reportes conectados a la API real, con sus pruebas. Yo decidí esperar a que el backend expusiera la confirmación en lugar de apoyarme en el error 409, y verifiqué el resultado de punta a punta contra el backend con una cuenta de demostración local: que un doble clic envíe un solo POST, que el 409 se muestre como «ya confirmado», que la cola no incluya lo ya confirmado y que el reporte de otro tutor no se vea. Al revisar las capturas detecté que se mostraban códigos crudos del modelo y un estado inventado, que las pruebas daban por buenos; se corrigieron con las etiquetas del modelo. Las evidencias de los reportes se muestran como texto porque su descarga autenticada queda fuera de este corte.
 
+Actualización 30/11/2026 — issue #184, boceto de P-01: Claude Code (Anthropic) leyó el código y el spec y redactó `docs/boceto-p01-informe-comunitario.md`. Yo definí dónde dejar el boceto y que no se construyera la pantalla de confirmación hasta tener el cambio de backend, verifiqué cada referencia de línea citada contra el repositorio y corregí un código de error que el borrador tenía mal. El boceto no decide quién registra el informe: lo deja a quien corresponde decidir P-01.
+
 **Firma**: Ivett Zaragocín
 
 ---
