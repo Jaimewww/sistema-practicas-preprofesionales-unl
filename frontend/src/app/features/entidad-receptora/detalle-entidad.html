@@ -1,0 +1,68 @@
+@let e = estado();
+@if (e.tipo === 'exito') {
+  @let d = e.datos;
+  @let ent = d.fila.entidad;
+  <div class="grilla">
+    @let c = catalogo();
+    @if (c.tipo === 'exito') {
+      <p class="demo span-12">
+        Otra entidad:
+        @for (f of c.datos; track f.entidad.id; let ultimo = $last) {
+          <a [routerLink]="['/entidad-receptora/entidad']" [queryParams]="{ e: f.entidad.id }" [attr.aria-current]="f.entidad.id === ent.id ? 'page' : null">{{ nombreCorto(f.entidad.nombre) }}</a>@if (!ultimo) { · }
+        }
+      </p>
+    }
+    <app-tarjeta [titulo]="ent.nombre" [span]="12">
+      <app-insignia acciones [tipo]="tipoVigencia(d.fila.vigente)" [texto]="textoVigencia(d.fila.vigente)" />
+      @if (!d.fila.vigente && d.practicas.length) {
+        <app-aviso tipo="bad">El instrumento venció el {{ fecha(ent.vigenciaHasta) }} y la entidad aún tiene prácticas en curso. Es solo una consulta: no hay acción disponible.</app-aviso>
+      }
+      <dl class="datos">
+        <dt>Entidad receptora</dt>
+        <dd>{{ ent.nombre }}</dd>
+        <dt>Instrumento</dt>
+        <dd>{{ instrumento(ent) }}</dd>
+        <dt>Vigencia desde</dt>
+        <dd>{{ fecha(ent.vigenciaDesde) }}</dd>
+        <dt>Vigencia hasta</dt>
+        <dd>{{ fecha(ent.vigenciaHasta) }}</dd>
+        <dt>Estado de la vigencia</dt>
+        <dd>{{ textoVigencia(d.fila.vigente) }} al {{ hoy }}</dd>
+      </dl>
+      <p class="demo nota">La entidad receptora solo exige el nombre y es opcional en la práctica comunitaria. Este detalle no edita datos.</p>
+    </app-tarjeta>
+    <app-tarjeta titulo="Prácticas vigentes de la entidad" [sub]="cantidad(d.practicas.length)" [span]="12">
+      @if (d.practicas.length) {
+        <div class="tabla-marco">
+          <table class="tbl">
+            <caption class="sr-only">Prácticas vigentes de la entidad</caption>
+            <thead>
+              <tr><th scope="col">Estudiante</th><th scope="col">Práctica</th><th scope="col">Estado</th><th scope="col">Horas validadas</th><th scope="col">Tutor de la entidad</th></tr>
+            </thead>
+            <tbody>
+              @for (p of d.practicas; track p.id) {
+                <tr>
+                  <td><strong>{{ p.estudiante }}</strong></td>
+                  <td>{{ textoPractica(p) }}</td>
+                  <td><app-insignia [tipo]="tipoEstado(p.estado)" [texto]="textoEstado(p.estado)" /></td>
+                  <td><strong>{{ validadas(p) }} h</strong> de {{ p.horasRequeridas }} h</td>
+                  <td>{{ p.tutorEntidad || 'Por designar' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-vacio titulo="Esta entidad no tiene prácticas vigentes" texto="Las prácticas anteriores ya fueron cerradas o canceladas; no hay nada por mostrar." />
+      }
+    </app-tarjeta>
+    <div class="span-12 acciones-fila">
+      <a class="boton-secundario" routerLink="/entidad-receptora/catalogo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+        Volver al catálogo
+      </a>
+    </div>
+  </div>
+} @else {
+  <app-estado-pantalla [estado]="e" vacioTitulo="Entidad no encontrada" vacioTexto="Vuelva al catálogo y elija otra entidad." />
+}
