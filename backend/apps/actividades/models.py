@@ -11,6 +11,7 @@ viven en ``apps/actividades/services.py``; aquí solo están las entidades y sus
 reglas.
 """
 
+from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 from uuid import uuid4
@@ -49,6 +50,18 @@ MENSAJE_INFORME_UNO = (
 MAX_INFORME_BYTES = 5 * 1024 * 1024  # ADR 0005 / RNF-05: 5 MB por archivo.
 MENSAJE_ARCHIVO_PDF = "«{nombre}»: solo se admiten archivos PDF."
 MENSAJE_ARCHIVO_TAMANO = "«{nombre}» supera el máximo de 5 MB por archivo."
+NOTA_MINIMA_APROBACION = Decimal("70")
+PORCENTAJE_MINIMO = Decimal("0")
+PORCENTAJE_MAXIMO = Decimal("100")
+MENSAJE_PORCENTAJE_RANGO = "El porcentaje de desempeño debe estar entre 0 y 100."
+MENSAJE_RESULTADO_EVALUACION = "El resultado debe ser «aprobada» o «no_aprobada»."
+MENSAJE_RESULTADO_INCOHERENTE = (
+    "El resultado no coincide con la regla del reglamento: «aprobada» desde 70 % "
+    "y «no_aprobada» por debajo."
+)
+MENSAJE_EVALUACION_UNICA = (
+    "La práctica ya tiene una evaluación final registrada: no se registra dos veces."
+)
 
 
 def validar_archivo_informe(archivo):
@@ -509,3 +522,117 @@ class InformeEstudiante(models.Model):
             f"Informe del estudiante v{self.version} - práctica "
             f"{self.practica_id} - {self.estado}"
         )
+
+
+def validar_porcentaje_evaluacion(valor):
+    """Exige un porcentaje de desempeño entre 0 y 100 inclusive (RF-17, C-11)."""
+    if valor < PORCENTAJE_MINIMO or valor > PORCENTAJE_MAXIMO:
+        raise ValidationError(
+            MENSAJE_PORCENTAJE_RANGO, code="porcentaje_fuera_de_rango"
+        )
+
+
+def calcular_resultado_evaluacion(porcentaje: Decimal) -> str:
+    """Regla del Art. 339 (RF-17): «aprobada» desde 70 % y «no_aprobada» por debajo."""
+    if porcentaje >= NOTA_MINIMA_APROBACION:
+        return EvaluacionFinal.Resultado.APROBADA
+    return EvaluacionFinal.Resultado.NO_APROBADA
+
+
+class EvaluacionFinal(models.Model):
+    """Evaluación final de una práctica por el tutor académico (RF-17, HU-11, C-11).
+
+    Registra el desempeño en porcentaje (0 a 100 con hasta dos decimales), el
+    resultado derivado según el Art. 339 («aprobada» desde 70 % y «no_aprobada»
+    por debajo; 69,99 % es «no_aprobada»), el autor (tutor académico activo de
+    la práctica) y la fecha automática.
+
+    Una práctica admite a lo sumo una evaluación final: la ``UniqueConstraint``
+    en ``practica`` lo impone en la base, y las ``CheckConstraint`` respaldan
+    tanto el rango ``[0, 100]`` como la coherencia entre ``porcentaje`` y
+    ``resultado`` para que ninguna ruta escriba un resultado contradictorio.
+    Registrar la evaluación **no** cambia ``Practica.estado`` ni escribe
+    ``HistorialEstado``: la transición de cierre es RF-09.
+    """
+
+    if TYPE_CHECKING:
+        practica_id: int
+        autor_id: int
+
+        def get_resultado_display(self) -> str: ...
+
+    class Resultado(models.TextChoices):
+        APROBADA = "aprobada", "Aprobada"
+        NO_APROBADA = "no_aprobada", "No aprobada"
+
+    practica = models.ForeignKey(
+        "practicas.Practica",
+        on_delete=models.PROTECT,
+        related_name="evaluaciones_finales",
+    )
+    porcentaje = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        validators=[validar_porcentaje_evaluacion],
+    )
+    resultado = models.CharField(
+        max_length=20,
+        choices=Resultado.choices,
+        error_messages={"invalid_choice": MENSAJE_RESULTADO_EVALUACION},
+    )
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="evaluaciones_finales",
+    )
+    fecha = models.DateTimeField(auto_now_add=True, editable=False)
+
+    class Meta:
+        verbose_name = "evaluación final"
+        verbose_name_plural = "evaluaciones finales"
+        constraints: ClassVar[list] = [
+            models.UniqueConstraint(
+                fields=["practica"],
+                name="actividades_evaluacion_final_unica_por_practica",
+                violation_error_message=MENSAJE_EVALUACION_UNICA,
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    porcentaje__gte=PORCENTAJE_MINIMO,
+                    porcentaje__lte=PORCENTAJE_MAXIMO,
+                ),
+                name="actividades_evaluacion_final_porcentaje_en_rango",
+                violation_error_message=MENSAJE_PORCENTAJE_RANGO,
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        porcentaje__gte=NOTA_MINIMA_APROBACION,
+                        resultado="aprobada",
+                    )
+                    | models.Q(
+                        porcentaje__lt=NOTA_MINIMA_APROBACION,
+                        resultado="no_aprobada",
+                    )
+                ),
+                name="actividades_evaluacion_final_resultado_coherente",
+                violation_error_message=MENSAJE_RESULTADO_INCOHERENTE,
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"Evaluación final - práctica {self.practica_id} - "
+            f"{self.porcentaje} % ({self.get_resultado_display()})"
+        )
+
+    def clean(self):
+        """Valida rango [0, 100] y coherencia entre porcentaje y resultado."""
+        super().clean()
+        if self.porcentaje is None:
+            return
+        if self.porcentaje < PORCENTAJE_MINIMO or self.porcentaje > PORCENTAJE_MAXIMO:
+            raise ValidationError({"porcentaje": MENSAJE_PORCENTAJE_RANGO})
+        esperado = calcular_resultado_evaluacion(self.porcentaje)
+        if self.resultado and self.resultado != esperado:
+            raise ValidationError({"resultado": MENSAJE_RESULTADO_INCOHERENTE})

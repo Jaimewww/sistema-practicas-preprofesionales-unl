@@ -15,12 +15,29 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.settings import api_settings
 
+from apps.actividades.models import (
+    MENSAJE_PORCENTAJE_RANGO,
+    PORCENTAJE_MAXIMO,
+    PORCENTAJE_MINIMO,
+    EvaluacionFinal,
+)
+
 MENSAJE_CUERPO_PLAN = "El cuerpo debe ser un objeto JSON con «contenido»."
 MENSAJE_CAMPO_NO_ADMITIDO = "Campo no admitido: el plan solo envía «contenido»."
 MENSAJE_CAMPO_NO_ADMITIDO_DEVOLVER = (
     "Campo no admitido: la devolución solo envía «observacion»."
 )
 MENSAJE_CONTENIDO = "El contenido del plan es obligatorio y no puede estar vacío."
+MENSAJE_CUERPO_EVALUACION = "El cuerpo debe ser un objeto JSON con «porcentaje»."
+MENSAJE_CAMPO_NO_ADMITIDO_EVALUACION = (
+    "Campo no admitido: la evaluación final solo envía «porcentaje»."
+)
+MENSAJE_PORCENTAJE_REQUERIDO = (
+    "El porcentaje de desempeño es obligatorio y debe estar entre 0 y 100."
+)
+MENSAJE_PORCENTAJE_DECIMALES = (
+    "El porcentaje de desempeño admite como máximo dos decimales."
+)
 
 
 def ultima_validacion(plan):
@@ -78,5 +95,69 @@ class EnvioPlanSerializer(serializers.Serializer):
         if sobrantes:
             raise serializers.ValidationError(
                 {campo: [MENSAJE_CAMPO_NO_ADMITIDO] for campo in sobrantes}
+            )
+        return super().to_internal_value(data)
+
+
+class EvaluacionFinalSerializer(serializers.Serializer):
+    """DTO de salida de ``POST /api/v1/practicas/{id}/evaluacion/`` (RF-17, C-11)."""
+
+    id = serializers.IntegerField(read_only=True)
+    practica_id = serializers.IntegerField(read_only=True)
+    porcentaje = serializers.DecimalField(
+        max_digits=5, decimal_places=2, read_only=True
+    )
+    resultado = serializers.ChoiceField(
+        choices=EvaluacionFinal.Resultado.choices, read_only=True
+    )
+    autor_id = serializers.IntegerField(read_only=True)
+    fecha = serializers.DateTimeField(read_only=True)
+
+
+class RegistrarEvaluacionFinalSerializer(serializers.Serializer):
+    """Entrada estricta de ``POST /api/v1/practicas/{id}/evaluacion/`` (C-11).
+
+    El único campo autorizado es ``porcentaje`` (0 a 100, hasta dos decimales).
+    Cualquier otro campo (``resultado``, ``autor``, ``autor_id``, ``fecha``,
+    ``practica_id``) se rechaza con 400 y nunca se ignora.
+    """
+
+    porcentaje = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=PORCENTAJE_MINIMO,
+        max_value=PORCENTAJE_MAXIMO,
+        error_messages={
+            "required": MENSAJE_PORCENTAJE_REQUERIDO,
+            "null": MENSAJE_PORCENTAJE_REQUERIDO,
+            "invalid": MENSAJE_PORCENTAJE_REQUERIDO,
+            "min_value": MENSAJE_PORCENTAJE_RANGO,
+            "max_value": MENSAJE_PORCENTAJE_RANGO,
+            "max_digits": MENSAJE_PORCENTAJE_RANGO,
+            "max_whole_digits": MENSAJE_PORCENTAJE_RANGO,
+            "max_decimal_places": MENSAJE_PORCENTAJE_DECIMALES,
+        },
+    )
+
+    def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            raise serializers.ValidationError(
+                {
+                    cast(str, api_settings.NON_FIELD_ERRORS_KEY): [
+                        MENSAJE_CUERPO_EVALUACION
+                    ]
+                }
+            )
+        sobrantes = sorted(set(data) - set(self.fields))
+        if sobrantes:
+            raise serializers.ValidationError(
+                {
+                    campo: [MENSAJE_CAMPO_NO_ADMITIDO_EVALUACION]
+                    for campo in sobrantes
+                }
+            )
+        if isinstance(data.get("porcentaje"), bool):
+            raise serializers.ValidationError(
+                {"porcentaje": [MENSAJE_PORCENTAJE_REQUERIDO]}
             )
         return super().to_internal_value(data)
