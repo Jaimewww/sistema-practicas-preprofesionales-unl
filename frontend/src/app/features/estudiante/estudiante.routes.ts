@@ -8,6 +8,7 @@ import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
 import { MisPracticas } from './mis-practicas';
 import { MisPracticasReal } from './mis-practicas-real';
+import { NoDisponibleEstudiante } from './no-disponible';
 import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
@@ -35,27 +36,31 @@ const pantalla = (useMock: boolean, demo: Type<unknown>, real: Type<unknown>): T
 
 /**
  * Rutas de «Estudiante» (prefijo `/estudiante`). Las pantallas del rol van en `children` con su
- * `data: { titulo, migas }`; `EstudianteApi` → `EstudianteMock` sigue en `providers` del padre
- * porque las pantallas del prototipo que todavía no tienen variante real lo inyectan.
+ * `data: { titulo, migas }`; en modo simulado `EstudianteApi` → `EstudianteMock` va en `providers`
+ * del padre porque las pantallas del prototipo lo inyectan. En modo real no se provee: cada pantalla
+ * usa su adaptador HTTP o `NoDisponibleEstudiante` (tablero y resumen esperan la ficha ampliada).
  *
  * Plan de actividades, pestaña Plan e informe final ya tienen variante real (C-09 y C-10): cada
  * entrada conserva su `path`, título y migas y elige el componente con `environment.useMock`.
  * En modo real la entrada provee `PlanInformeHttp`, el adaptador que habla con el API; en modo
  * simulado no se provee nada y la pantalla es la de siempre. Los reportes semanales (C-03) siguen
- * el mismo patrón con `ReportesEstudianteHttp`. Ninguna otra entrada cambia.
+ * el mismo patrón con `ReportesEstudianteHttp`; Mis prácticas usa `PracticasApi` y el marco de la
+ * práctica, `PracticaEstudianteHttp`.
  */
 export function rutasEstudiante(useMock: boolean): Routes {
   const planInforme: Provider[] = useMock ? [] : [PlanInformeHttp];
   const reportes: Provider[] = useMock ? [] : [ReportesEstudianteHttp];
   const practica: Provider[] = useMock ? [] : [PracticaEstudianteHttp];
+  // Real: ninguna pantalla inyecta `EstudianteApi`, así que `EstudianteMock` no se provee (S1).
+  const prototipo: Provider[] = useMock ? [{ provide: EstudianteApi, useClass: EstudianteMock }] : [];
   return [
     {
       path: '',
-      providers: [{ provide: EstudianteApi, useClass: EstudianteMock }],
+      providers: prototipo,
       children: [
         {
           path: '',
-          component: TableroEstudiante,
+          component: pantalla(useMock, TableroEstudiante, NoDisponibleEstudiante),
           title: 'Tablero · Prácticas UNL',
           data: { titulo: 'Tablero', migas: [{ texto: 'Inicio' }], foto: true },
         },
@@ -76,7 +81,7 @@ export function rutasEstudiante(useMock: boolean): Routes {
           children: [
             {
               path: '',
-              component: PracticaResumen,
+              component: pantalla(useMock, PracticaResumen, NoDisponibleEstudiante),
               title: 'Mi práctica · Prácticas UNL',
               data: { titulo: 'Mi práctica', migas: [INICIO, PRACTICAS, { texto: 'Mi práctica' }] },
             },
