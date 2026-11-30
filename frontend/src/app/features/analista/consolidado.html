@@ -1,0 +1,59 @@
+@let e = estado();
+@if (e.tipo === 'exito') {
+  @let lista = visibles();
+  <div class="grilla">
+    <app-tarjeta titulo="Consolidado general" sub="El mismo consolidado de la carrera, entre todas las carreras." [span]="12">
+      <div class="filtros" role="search" aria-label="Filtros del consolidado">
+        <label for="f-periodo">Período
+          <select id="f-periodo" (change)="periodo.set(valor($event))">
+            <option value="" [selected]="periodo() === ''">Todos los períodos</option>
+            @for (p of periodos; track p) { <option [value]="p" [selected]="p === periodo()">{{ p }}</option> }
+          </select>
+        </label>
+        <label for="f-comp">Componente
+          <select id="f-comp" (change)="componente.set($any(valor($event)))">
+            <option value="" [selected]="componente() === ''">Todos los componentes</option>
+            <option value="laboral" [selected]="componente() === 'laboral'">Laboral</option>
+            <option value="comunitaria" [selected]="componente() === 'comunitaria'">Comunitaria</option>
+          </select>
+        </label>
+        <div class="campo campo-horas">
+          <label for="f-horas">Horas validadas mínimas</label>
+          <app-contador idControl="f-horas" etiqueta="Horas validadas mínimas" unidad="h" [min]="0" [max]="256" [paso]="8" [ngModel]="horasMinimas()" (ngModelChange)="horasMinimas.set($event ?? 0)" />
+        </div>
+        <button type="button" class="boton-secundario boton-secundario--sm" id="limpiar" (click)="limpiar()">Limpiar</button>
+        <a class="boton boton--sm" routerLink="/analista/exportacion">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5" /><path d="M4 20h16" /></svg>
+          Exportar CSV
+        </a>
+      </div>
+      <p id="conteo" class="sub" role="status" aria-live="polite"><strong>{{ lista.length }}</strong> {{ lista.length === 1 ? 'componente cerrado' : 'componentes cerrados' }} · solo consulta</p>
+      @if (lista.length) {
+        <div class="tabla-marco">
+          <table class="tbl">
+            <caption class="sr-only">Cumplimiento de prácticas cerradas entre carreras</caption>
+            <thead><tr><th scope="col">Estudiante</th><th scope="col">Carrera</th><th scope="col">Período</th><th scope="col">Componente</th><th scope="col">Horas validadas</th><th scope="col">Requeridas</th><th scope="col">Resultado</th><th scope="col">Fecha de cierre</th></tr></thead>
+            <tbody>
+              @for (f of lista; track f.estudiante + f.carrera + f.componente) {
+                <tr>
+                  <td>{{ f.estudiante }}</td>
+                  <td>{{ f.carrera }}</td>
+                  <td>{{ f.periodo }}</td>
+                  <td>{{ textoComponente(f) }}</td>
+                  <td><strong>{{ f.horasValidadas }} h</strong></td>
+                  <td>{{ f.horasRequeridas }} h</td>
+                  <td><app-insignia [tipo]="tipoResultado(f)" [texto]="textoResultado(f)" /></td>
+                  <td>{{ f.cierre ? formatoFecha(f.cierre) : '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <app-vacio titulo="Sin prácticas cerradas para los filtros seleccionados" texto="Pruebe con otro período o componente, o presione «Limpiar»." />
+      }
+    </app-tarjeta>
+  </div>
+} @else {
+  <app-estado-pantalla [estado]="e" vacioTitulo="Sin prácticas cerradas" vacioTexto="Cuando se cierren prácticas aparecerán aquí." />
+}
