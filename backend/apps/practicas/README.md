@@ -150,6 +150,36 @@ existencia. El contrato queda en `/api/v1/schema/` y `/api/v1/docs/` con `jwtAut
 y las respuestas `200`, `400`, `401`, `403`, `404` y `409`; las rutas `GET` de
 prácticas conservan su esquema.
 
+## Lectura de prácticas para las pantallas del estudiante (C-02, RF-05)
+
+`GET /api/v1/practicas/` y `GET /api/v1/practicas/{id}/` conservan para todos los
+clientes el payload de seis campos de `PracticaCardSerializer` (`id`,
+`estudiante_id`, `tipo`, `subtipo`, `estado`, `horas_requeridas`), con la misma
+autenticación, alcance de filas y `404` que antes. La ampliación es un **opt-in**
+explícito: `?vista=estudiante`.
+
+Solo el actor **guardado** con rol `estudiante` recibe la tarjeta ampliada, y el
+alcance de T019 ya limita sus filas a sus propias prácticas. Cualquier otro rol
+—aunque envíe el parámetro— y cualquier otro valor de `vista` reciben la tarjeta
+base sin ampliar. El rol se lee de la fila activa, no del objeto del llamador.
+
+| Campo añadido | Contenido |
+| --- | --- |
+| `periodo` | `{id, nombre, fecha_inicio, fecha_fin}` del período guardado de la práctica |
+| `entidad` | `{id, nombre}` de la entidad receptora, o `null` si no tiene |
+| `tutor_academico` | `{id, nombre}` de la `AsignacionTutor` vigente (`hasta` nulo), o `null` |
+| `tutor_entidad` | `{id, nombre}` del tutor de entidad guardado, o `null` |
+| `fecha_inicio_real` | `AAAA-MM-DD` cuando el servidor ya la registró; si no, `null` |
+
+La ampliación **no** inventa datos ni duplica lecturas: no calcula semana,
+calendario ni contadores de horas (las horas acumuladas son de
+`GET /api/v1/practicas/{id}/horas/`), no deriva `fecha_inicio_real` del período ni
+del estado, y no usa datos de demo. El plan y los reportes siguen teniendo sus
+propias lecturas. La lista precarga período, entidad, tutores y la asignación
+vigente con `select_related`/`Prefetch`, así que la ampliación no agrega una
+consulta por fila. El `401` sin identidad y el `404` de una práctica ajena o
+inexistente no cambian.
+
 ## Servicio interno de asignación
 
 `asignar_practica(*, estudiante, carrera, periodo, tipo, autor, entidad=None,
@@ -296,6 +326,9 @@ cuando las fechas están incompletas o son inválidas.
 - [ ] El POST no cambia estado, motivos ni historial, y el OpenAPI publica sus respuestas con `jwtAuth`.
 - [ ] `POST /api/v1/practicas/<id>/informe-externo/` solo lo usa el `tutor_entidad` guardado de esa práctica laboral: rol ajeno y tutor ajeno `403`, práctica inexistente `404`, comunitaria `403`, y ninguno escribe.
 - [ ] El informe exige `contenido` **o** `archivo` (exactamente uno) y el archivo es un PDF de hasta 5 MB: los rechazos responden `400` en `contenido`/`archivo`, y el duplicado `409 informe_duplicado`.
+- [ ] `GET /api/v1/practicas/` y `GET /api/v1/practicas/{id}/` conservan sus seis campos, su autenticación y su `404` sin `?vista=estudiante`.
+- [ ] `?vista=estudiante` solo amplía al estudiante dueño guardado con período, entidad, tutor académico vigente, tutor de entidad y fecha real de inicio; otro rol o valor conserva la tarjeta base.
+- [ ] La tarjeta ampliada no agrega consultas por fila ni incluye horas, semana o calendario inventados.
 - [ ] Cerrar la asignación anterior y abrir otra conserva la fila cerrada.
 - [ ] `cambiar_estado_practica` acepta las siete aristas y rechaza el resto sin escribir nada.
 - [ ] El rechazo deja iguales estado, motivos, filas e historial, y un fallo del historial deshace el estado nuevo.
