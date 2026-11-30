@@ -30,6 +30,7 @@ describe('ReportesEstudianteHttp', () => {
     version: 1,
     evidencias: [{ id: 5, version: 1, autor_id: 7, estado_revision: 'devuelto', nombre: 'semana3.pdf', tamano_bytes: 1024, subida_en: '2026-11-20T10:00:00Z', descarga: '/api/v1/reportes/9/evidencias/5/' }],
     devoluciones: [{ observacion: 'Falta la firma', autor_id: 4, fecha: '2026-11-21T09:00:00Z' }],
+    confirmacion: { tutor_entidad_id: 8, fecha: '2026-11-22T08:00:00Z' },
   };
 
   beforeEach(() => {

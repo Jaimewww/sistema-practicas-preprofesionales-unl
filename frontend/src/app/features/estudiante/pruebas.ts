@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { EstudianteMock } from './estudiante.mock';
 import { RUTAS_ESTUDIANTE } from './estudiante.routes';
+import { ReportesEstudianteHttp, type ReporteEstudiante } from './reportes-estudiante.http';
 
 /** Utilidades de las pruebas del rol (no se importa desde la aplicación). */
 
@@ -24,3 +26,44 @@ export async function abrir(url: string): Promise<{ harness: RouterTestingHarnes
 export const textoDe = (vista: HTMLElement): string => (vista.textContent ?? '').replace(/\s+/g, ' ');
 
 export type Fixture<T> = ComponentFixture<T>;
+
+/** Monta una pantalla real de reportes con `ReportesEstudianteHttp` simulado y la consulta dada. */
+export function montarReal<T>(componente: new () => T, consulta: Record<string, string>, api: Record<string, unknown>) {
+  const params = convertToParamMap(consulta);
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      { provide: ReportesEstudianteHttp, useValue: api },
+      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: params }, queryParamMap: of(params) } },
+    ],
+  });
+  const f = TestBed.createComponent(componente);
+  f.detectChanges();
+  return { f, el: f.nativeElement as HTMLElement };
+}
+
+const evidencia = (id: number, version: number) => ({
+  id,
+  version,
+  autor_id: 7,
+  estado_revision: 'devuelto',
+  nombre: `v${version}.pdf`,
+  tamano_bytes: 2048,
+  subida_en: '2026-11-20T10:00:00Z',
+  descarga: `/api/v1/reportes/9/evidencias/${id}/`,
+});
+
+/** Reporte devuelto con evidencias en dos versiones, como lo devuelve `GET /reportes/{id}/`. */
+export const REPORTE_REAL: ReporteEstudiante = {
+  id: 9,
+  semana: 3,
+  horas_reportadas: 20,
+  estado: 'devuelto',
+  fecha_registro: '2026-11-20T10:00:00Z',
+  devolucion: { observacion: 'Falta la firma del tutor', autor_id: 4, fecha: '2026-11-21T09:00:00Z' },
+  actividades: 'Levantamiento de requisitos',
+  version: 2,
+  evidencias: [evidencia(5, 1), evidencia(6, 2)],
+  devoluciones: [{ observacion: 'Falta la firma del tutor', autor_id: 4, fecha: '2026-11-21T09:00:00Z' }],
+  confirmacion: null,
+};

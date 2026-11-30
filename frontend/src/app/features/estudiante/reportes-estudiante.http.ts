@@ -94,6 +94,14 @@ export interface ReporteEstudiante {
   evidencias: EvidenciaReal[];
   /** Historial completo de devoluciones, de la más antigua a la última. */
   devoluciones: DevolucionReporte[];
+  /** Confirmación del tutor de la entidad; `null` mientras no confirme. */
+  confirmacion: ConfirmacionReporte | null;
+}
+
+/** Confirmación del tutor de la entidad receptora sobre el reporte. */
+export interface ConfirmacionReporte {
+  tutor_entidad_id: number;
+  fecha: string;
 }
 
 /** Respuesta 200 de `POST /reportes/{id}/reenviar/`. */
