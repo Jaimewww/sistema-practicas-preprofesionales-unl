@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { BehaviorSubject } from 'rxjs';
 import { EstudianteMock } from './estudiante.mock';
 import { RUTAS_ESTUDIANTE } from './estudiante.routes';
 import { ReportesEstudianteHttp, type ReporteEstudiante } from './reportes-estudiante.http';
@@ -29,17 +29,22 @@ export type Fixture<T> = ComponentFixture<T>;
 
 /** Monta una pantalla real de reportes con `ReportesEstudianteHttp` simulado y la consulta dada. */
 export function montarReal<T>(componente: new () => T, consulta: Record<string, string>, api: Record<string, unknown>) {
-  const params = convertToParamMap(consulta);
+  const params = new BehaviorSubject(convertToParamMap(consulta));
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: ReportesEstudianteHttp, useValue: api },
-      { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: params }, queryParamMap: of(params) } },
+      { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return params.value; } }, queryParamMap: params } },
     ],
   });
   const f = TestBed.createComponent(componente);
   f.detectChanges();
-  return { f, el: f.nativeElement as HTMLElement };
+  /** Cambia la consulta en la misma ruta, sin recrear el componente (como el router). */
+  const navegar = (nueva: Record<string, string>) => {
+    params.next(convertToParamMap(nueva));
+    f.detectChanges();
+  };
+  return { f, el: f.nativeElement as HTMLElement, navegar };
 }
 
 const evidencia = (id: number, version: number) => ({

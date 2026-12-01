@@ -1,5 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { aApiError } from '../../core/api/api-error.interceptor';
 import { ApiError } from '../../core/api/envelope';
 import { formatoFecha } from '../../core/demo';
@@ -99,7 +101,7 @@ export function mensajeDeEnvio(e: unknown): string {
       <app-tarjeta titulo="Reporte semanal">
         <div class="cuerpo">
           <p class="texto">Elegí un reporte desde la lista de reportes semanales de su práctica.</p>
-          <a class="boton" routerLink="/estudiante/practica/reportes" [queryParams]="{ p: practicaId }">Ver los reportes semanales</a>
+          <a class="boton" routerLink="/estudiante/practica/reportes" [queryParams]="{ p: practicaId() }">Ver los reportes semanales</a>
         </div>
       </app-tarjeta>
     } @else {
@@ -121,9 +123,10 @@ export function mensajeDeEnvio(e: unknown): string {
 })
 export class ReporteSemanalReal {
   private readonly api = inject(ReportesEstudianteHttp);
-  private readonly consulta = inject(ActivatedRoute).snapshot.queryParamMap;
-  private readonly id = idDeParam(this.consulta.get('r'));
-  protected readonly practicaId = idDeParam(this.consulta.get('p'));
+  /** Pedidos en curso del reporte mostrado; se cancelan si cambia la consulta. */
+  private pedidos = new Subscription();
+  private readonly id = signal<number | null>(null);
+  protected readonly practicaId = signal<number | null>(null);
 
   protected readonly estado = signal<EstadoUi<ReporteEstudiante>>(inicial());
   protected readonly descargando = signal<ReadonlySet<number>>(new Set());
@@ -137,16 +140,37 @@ export class ReporteSemanalReal {
   protected readonly textoReporte = textoReporte;
 
   constructor() {
-    this.cargar();
+    // `?r=`/`?p=` pueden cambiar sin recrear el componente: nada del reporte anterior se reutiliza.
+    inject(ActivatedRoute)
+      .queryParamMap.pipe(
+        map((q) => ({ r: idDeParam(q.get('r')), p: idDeParam(q.get('p')) })),
+        distinctUntilChanged((a, b) => a.r === b.r && a.p === b.p),
+        takeUntilDestroyed(),
+      )
+      .subscribe(({ r, p }) => {
+        this.pedidos.unsubscribe();
+        this.pedidos = new Subscription();
+        this.estado.set(inicial());
+        this.descargando.set(new Set());
+        this.fallos.set({});
+        this.archivos.set([]);
+        this.enviando.set(false);
+        this.errorEnvio.set('');
+        this.reenviado.set(false);
+        this.id.set(r);
+        this.practicaId.set(p);
+        this.cargar();
+      });
   }
 
   private cargar(): void {
-    if (this.id === null) return;
+    const id = this.id();
+    if (id === null) return;
     this.estado.set(cargando());
-    this.api.reporte(this.id).subscribe({
+    this.pedidos.add(this.api.reporte(id).subscribe({
       next: (r) => this.estado.set(exito(r)),
       error: (e: unknown) => this.estado.set(estadoDeError(e)),
-    });
+    }));
   }
 
   /** Evidencias agrupadas por versión, la más nueva primero (el API trae todas las versiones). */
@@ -170,21 +194,24 @@ export class ReporteSemanalReal {
         n.delete(ev.id);
         return n;
       });
-    this.api.descargarEvidencia(ev.descarga).subscribe({
+    this.pedidos.add(this.api.descargarEvidencia(ev.descarga).subscribe({
       next: (blob) => {
         terminar();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
         a.download = ev.nombre;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        // Revocar en el mismo tick puede cortar la descarga en algunos navegadores (como en `coordinador/csv.util.ts`).
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
       error: (e: unknown) => {
         terminar();
         this.fallos.update((f) => ({ ...f, [ev.id]: e instanceof ApiError && e.detail ? e.detail : 'No se pudo descargar el archivo.' }));
       },
-    });
+    }));
   }
 
   protected reenviar(r: ReporteEstudiante): void {
@@ -193,7 +220,7 @@ export class ReporteSemanalReal {
     this.errorEnvio.set(error ?? '');
     if (error !== null || this.enviando()) return;
     this.enviando.set(true);
-    this.api.reenviar(r.id, archivos).subscribe({
+    this.pedidos.add(this.api.reenviar(r.id, archivos).subscribe({
       next: () => {
         this.enviando.set(false);
         this.archivos.set([]);
@@ -204,7 +231,7 @@ export class ReporteSemanalReal {
         this.enviando.set(false);
         this.errorEnvio.set(mensajeDeEnvio(e));
       },
-    });
+    }));
   }
 
   protected kb(bytes: number): string {

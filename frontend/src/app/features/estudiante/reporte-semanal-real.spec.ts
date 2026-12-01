@@ -49,13 +49,21 @@ describe('ReporteSemanalReal', () => {
     Object.assign(URL, { createObjectURL: crear, revokeObjectURL: revocar });
     const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     const { f, el } = montar(api);
-    archivos(el)[0].click();
-    f.detectChanges();
-    expect(api.descargarEvidencia).toHaveBeenCalledWith('/api/v1/reportes/9/evidencias/6/');
-    expect(api.descargarEvidencia.mock.calls[0][0]).not.toContain('/archivo/');
-    expect(crear).toHaveBeenCalledWith(blob);
-    expect(clic).toHaveBeenCalled();
-    expect(revocar).toHaveBeenCalledWith('blob:x');
+    vi.useFakeTimers();
+    try {
+      archivos(el)[0].click();
+      f.detectChanges();
+      expect(api.descargarEvidencia).toHaveBeenCalledWith('/api/v1/reportes/9/evidencias/6/');
+      expect(api.descargarEvidencia.mock.calls[0][0]).not.toContain('/archivo/');
+      expect(crear).toHaveBeenCalledWith(blob);
+      expect(clic).toHaveBeenCalled();
+      // Revocar en el mismo tick puede cortar la descarga en algunos navegadores.
+      expect(revocar).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1000);
+      expect(revocar).toHaveBeenCalledWith('blob:x');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('un error de descarga se muestra junto a esa evidencia', () => {
@@ -87,6 +95,21 @@ describe('ReporteSemanalReal', () => {
     f.detectChanges();
     expect(api.reenviar).toHaveBeenCalledWith(9, [nuevo]);
     expect(api.reporte).toHaveBeenCalledTimes(2);
+  });
+
+  it('si cambia ?r= en la misma ruta, carga el reporte nuevo sin arrastrar el estado anterior', () => {
+    const api = base();
+    const { f, el, navegar } = montar(api);
+    reenviar(el);
+    f.detectChanges();
+    expect(el.textContent).toContain('Reporte reenviado');
+    api.reporte.mockReturnValue(of({ ...REPORTE_REAL, id: 10, semana: 4, estado: 'devuelto' }));
+    navegar({ p: '2', r: '10' });
+    expect(api.reporte).toHaveBeenLastCalledWith(10);
+    expect(el.textContent).toContain('Semana 4');
+    expect(el.textContent).not.toContain('Reporte reenviado');
+    reenviar(el);
+    expect(api.reenviar).toHaveBeenLastCalledWith(10, []);
   });
 
   it('rechaza un archivo que no es PDF sin llamar al API', () => {
