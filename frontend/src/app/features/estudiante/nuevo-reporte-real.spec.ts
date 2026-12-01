@@ -1,5 +1,5 @@
 /// <reference types="vitest/globals" />
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ApiError } from '../../core/api/envelope';
 import { NuevoReporteReal } from './nuevo-reporte-real';
 import { adjuntar, boton, montarReal, pdf } from './pruebas';
@@ -67,6 +67,32 @@ describe('NuevoReporteReal', () => {
     enviar(f, el);
     expect(el.textContent).toContain('Ya existe un reporte para esa semana.');
     expect(boton(el, 'Enviar a revisión')).toBeDefined();
+  });
+
+  it('si cambia ?p= en la misma ruta, limpia el formulario y envía a la práctica nueva', () => {
+    const { api, f, el, navegar } = montar();
+    llenar(el, {});
+    enviar(f, el);
+    expect(el.textContent).toContain('Reporte de la semana 3 enviado');
+    navegar({ p: '5' });
+    expect(el.textContent).not.toContain('enviado');
+    expect((el.querySelector('#semana') as HTMLInputElement).value).toBe('');
+    llenar(el, {});
+    enviar(f, el);
+    expect(api.crear).toHaveBeenLastCalledWith(5, expect.anything());
+    expect(el.querySelector('a[href="/estudiante/reporte?p=5&r=11"]')).not.toBeNull();
+  });
+
+  it('la respuesta de un envío a la práctica anterior no se muestra tras cambiar ?p=', () => {
+    const respuesta = new Subject<typeof CREADO>();
+    const { f, el, navegar } = montar({ crear: vi.fn().mockReturnValue(respuesta) });
+    llenar(el, {});
+    enviar(f, el);
+    navegar({ p: '5' });
+    respuesta.next(CREADO);
+    f.detectChanges();
+    expect(el.textContent).not.toContain('enviado');
+    expect(boton(el, 'Enviar a revisión')?.disabled).toBe(false);
   });
 
   it('sin ?p= no ofrece el formulario', () => {

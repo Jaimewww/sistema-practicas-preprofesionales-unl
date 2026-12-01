@@ -1,5 +1,7 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { distinctUntilChanged, map, Subscription } from 'rxjs';
 import { aApiError } from '../../core/api/api-error.interceptor';
 import { Aviso, Tarjeta } from '../../shared/ui';
 import type { Reporte } from '../reportes/reporte.model';
@@ -26,7 +28,7 @@ const entero = (valor: string): number | null => (/^\d+$/.test(valor.trim()) && 
   selector: 'app-nuevo-reporte-real',
   imports: [RouterLink, Tarjeta, Aviso],
   template: `
-    @if (practicaId === null) {
+    @if (practicaId() === null) {
       <app-tarjeta titulo="Nuevo reporte semanal">
         <div class="cuerpo">
           <p class="texto">Elegí una práctica para registrar su reporte semanal.</p>
@@ -36,11 +38,11 @@ const entero = (valor: string): number | null => (/^\d+$/.test(valor.trim()) && 
     } @else if (creado(); as r) {
       <app-aviso tipo="ok">
         <p class="titulo-aviso"><strong>Reporte de la semana {{ r.semana }} enviado.</strong> Quedó «en revisión» de su tutor académico.</p>
-        <a class="enlace" routerLink="/estudiante/reporte" [queryParams]="{ p: practicaId, r: r.id }">Ver el reporte</a>
+        <a class="enlace" routerLink="/estudiante/reporte" [queryParams]="{ p: practicaId(), r: r.id }">Ver el reporte</a>
       </app-aviso>
     } @else {
       <app-tarjeta titulo="Nuevo reporte semanal" sub="Registre las horas de la semana, sus actividades y la evidencia en PDF.">
-        <form class="cuerpo" (submit)="$event.preventDefault(); enviar()" novalidate>
+        <form #formulario class="cuerpo" (submit)="$event.preventDefault(); enviar()" novalidate>
           <div class="campo" [class.campo--error]="errores()['semana']">
             <label for="semana">Semana <span class="req" aria-hidden="true">*</span></label>
             <input id="semana" type="number" min="1" (input)="semana.set($any($event.target).value)" />
@@ -76,7 +78,9 @@ const entero = (valor: string): number | null => (/^\d+$/.test(valor.trim()) && 
 })
 export class NuevoReporteReal {
   private readonly api = inject(ReportesEstudianteHttp);
-  protected readonly practicaId = idDeParam(inject(ActivatedRoute).snapshot.queryParamMap.get('p'));
+  private readonly formulario = viewChild<ElementRef<HTMLFormElement>>('formulario');
+  private envio = new Subscription();
+  protected readonly practicaId = signal<number | null>(null);
 
   protected readonly semana = signal('');
   protected readonly horas = signal('');
@@ -87,12 +91,35 @@ export class NuevoReporteReal {
   protected readonly enviando = signal(false);
   protected readonly creado = signal<Reporte | null>(null);
 
+  constructor() {
+    // `?p=` puede cambiar sin recrear el componente: nada del formulario ni del envío anterior se reutiliza.
+    inject(ActivatedRoute)
+      .queryParamMap.pipe(
+        map((q) => idDeParam(q.get('p'))),
+        distinctUntilChanged(),
+        takeUntilDestroyed(),
+      )
+      .subscribe((id) => {
+        this.envio.unsubscribe();
+        this.formulario()?.nativeElement.reset();
+        this.semana.set('');
+        this.horas.set('');
+        this.actividades.set('');
+        this.evidencias.set([]);
+        this.errores.set({});
+        this.errorEnvio.set('');
+        this.enviando.set(false);
+        this.creado.set(null);
+        this.practicaId.set(id);
+      });
+  }
+
   protected lista(archivos: FileList | File[] | null): File[] {
     return Array.from(archivos ?? []);
   }
 
   protected enviar(): void {
-    const id = this.practicaId;
+    const id = this.practicaId();
     const semana = entero(this.semana());
     const horas = entero(this.horas());
     const actividades = this.actividades().trim();
@@ -107,7 +134,7 @@ export class NuevoReporteReal {
     this.errorEnvio.set('');
     if (id === null || semana === null || horas === null || Object.keys(errores).length > 0 || this.enviando()) return;
     this.enviando.set(true);
-    this.api.crear(id, { semana, horas_reportadas: horas, actividades, evidencias }).subscribe({
+    this.envio = this.api.crear(id, { semana, horas_reportadas: horas, actividades, evidencias }).subscribe({
       next: (reporte) => {
         this.enviando.set(false);
         this.creado.set(reporte);
