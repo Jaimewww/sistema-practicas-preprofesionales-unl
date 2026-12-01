@@ -1,15 +1,15 @@
 # Matriz Front–API
 
-Cruce de cada pantalla de [`mapa-pantallas.md`](mapa-pantallas.md) con el endpoint de la API que la sirve. Estado al 2026-11-25 sobre `develop`, con la cadena de reportes (#123, #125, #127) ya mergeada.
+Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (`33953bf`). La disponibilidad de la API no implica que la pantalla Angular ya la consuma.
 
-**Estado:** **D** existe en `develop` · **PR #129** en revisión · **FALTA** no hay endpoint real (los de `/prototipo/api/v1/` son demo con `X-Rol` y no cuentan).
+**Estado de API:** **D** publicada en `develop` · **SIN REGISTRO**: vista real sin URL pública · **FALTA**: operación real no expuesta. Las rutas bajo `/prototipo/api/v1/` no cuentan como API real.
 
 ## Transversal
 
 | Aspecto | Situación |
 |---|---|
 | Autenticación (ADR-0011) | JWT con `Authorization: Bearer`; access 15 min, refresh 30 min con rotación y blacklist. `POST /api/v1/auth/token/`, `/auth/token/refresh/`, `/auth/logout/`: **D** |
-| Usuario actual | `GET /api/v1/me/` (rol, nombre, carrera) para el menú por rol: **PR #129** |
+| Usuario actual | `GET /api/v1/me/` (rol, nombre, carrera) para el menú por rol: **D** |
 | Sobre de respuesta (ADR-0012) | `{success, message, data, errors, meta}`; el código de máquina va en `errors.code`: **D** |
 | OpenAPI | Generado en `/api/v1/schema/` y `/api/v1/docs/`; no hay esquema versionado en el repo |
 | CORS | No configurado. Solo hace falta si el front se sirve desde otro origen |
@@ -20,40 +20,46 @@ Cruce de cada pantalla de [`mapa-pantallas.md`](mapa-pantallas.md) con el endpoi
 |---|---|---|---|
 | E1 | Lista de mis prácticas | `GET /api/v1/practicas/` | D |
 | E2 cabecera | Estado, tipo, subtipo, horas requeridas | `GET /api/v1/practicas/<id>/` | D |
-| E2 cabecera | Entidad, tutores, período | (no está en la respuesta del detalle) | FALTA |
+| E2 cabecera | Entidad, tutores, período, fecha real de inicio | `GET /api/v1/practicas/<id>/?vista=estudiante` | D (#189, solo prácticas propias del estudiante) |
 | E2 Resumen | Horas validadas, en revisión, requeridas | `GET /api/v1/practicas/<id>/horas/` | D (#127) |
-| E2 Reportes | Reportes por semana | `GET /api/v1/practicas/<id>/reportes/` (detalle ampliado de cada reporte, por semana, sin paginar; alcance de filas, 404 fuera de él) | PR #157 |
-| E2 Plan, E3 | Ver y enviar el plan | `GET/POST /api/v1/practicas/<id>/plan/` | PR #129 |
-| E2 Informe, E6 | Ver y enviar el informe final | `…/informe-final/` | FALTA |
-| E4 | Crear reporte semanal | `POST /api/v1/practicas/<id>/reportes/` | D (JSON legado); PR #157 suma `multipart/form-data` con `actividades` y `evidencias` (uno o más PDF ≤ 5 MB, RNF-05) |
-| E5 | Detalle del reporte con observación | `GET /api/v1/reportes/<id>/` | PR #157 (`devolucion` legada más `actividades`, `version`, `evidencias` con su `autor_id`, su `estado_revision` y su ruta `descarga`, y el historial `devoluciones`) |
-| E5 | Descargar evidencia PDF | `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/` (`application/pdf` adjunto; sin URL pública; fuera de alcance o archivo ausente, el mismo 404) | PR #157 |
-| E5 | Reenviar reporte devuelto | `POST /api/v1/reportes/<id>/reenviar/` | D (#125, sin cuerpo); PR #157 suma `multipart/form-data` con `evidencias` como la versión siguiente |
-| T1 | Cola de pendientes | `GET /api/v1/pendientes/` | D (#123, solo reportes de prácticas en curso) |
+| E2 Reportes | Reportes por semana | `GET /api/v1/practicas/<id>/reportes/` | D (#172–#174, detalle por semana; 404 fuera de alcance) |
+| E2 Plan, E3 | Ver y enviar el plan | `GET/POST /api/v1/practicas/<id>/plan/` | D |
+| E2 Informe, E6 | Ver y enviar el informe final del estudiante | `GET/POST /api/v1/practicas/<id>/informe-final/` | D |
+| E4 | Crear reporte semanal | `POST /api/v1/practicas/<id>/reportes/` | D (JSON legado o `multipart/form-data` con `actividades` y `evidencias`: uno o más PDF de hasta 5 MB) |
+| E5 | Detalle del reporte con observación | `GET /api/v1/reportes/<id>/` | D (actividades, versión, evidencias, devoluciones y confirmación de entidad) |
+| E5 | Descargar evidencia PDF | `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/` | D (descarga autenticada; sin `/archivo/` ni URL pública) |
+| E5 | Reenviar reporte devuelto | `POST /api/v1/reportes/<id>/reenviar/` | D (sin cuerpo o con PDF multipart como nueva versión) |
+| T1 | Cola de pendientes | `GET /api/v1/pendientes/` | D (reportes de prácticas en curso e informes finales del estudiante) |
 | T2 | Validar / devolver reporte | `POST /api/v1/reportes/<id>/validar/`, `/devolver/` | D (#123) |
-| T2 | Aprobar / devolver plan | `POST /api/v1/planes/<id>/aprobar/`, `/devolver/` | PR #129 |
-| T2 | Validar / devolver informe | (sin modelo) | FALTA |
+| T2 | Aprobar / devolver plan | `POST /api/v1/planes/<id>/aprobar/`, `/devolver/` | D |
+| T2 | Validar / devolver informe del estudiante | `POST /api/v1/informes-estudiante/<id>/validar/`, `/devolver/` | D |
 | T3 | Mis tutorados | `GET /api/v1/practicas/` (filtrado por tutor) | D |
 | T4, C3 | Detalle de práctica | `GET /api/v1/practicas/<id>/` | D |
-| T5 | Evaluación final | (sin modelo) | FALTA |
+| T5 | Evaluación final | `EvaluacionFinalView` (`apps/actividades/api.py`) | SIN REGISTRO (#181) |
 | R1 | Mis practicantes | `GET /api/v1/practicas/` (tutor de entidad) | D |
-| R2, R3 | Reportes por confirmar, confirmar | — | FALTA |
-| R4, R5 | Informe externo, incumplimiento | (sin modelo) | FALTA |
+| R2, R3 | Reportes por confirmar, confirmar | `GET /api/v1/practicas/<id>/reportes/`, `GET /api/v1/reportes/<id>/`, `POST /api/v1/reportes/<id>/confirmacion/` | D (el cliente filtra por `confirmacion: null`; no hay cola dedicada) |
+| R4 | Informe externo de práctica laboral | `POST /api/v1/practicas/<id>/informe-externo/` | D para escritura; FALTA `GET`. Informe comunitario: P-01 |
+| R5 | Incumplimiento | — | FALTA |
 | C1 | Prácticas de la carrera con filtros | `GET /api/v1/practicas/` | D (sin filtros RF-06) |
-| C2 | Alertas | solo prototipo | FALTA |
-| C3 | Historial de estados | solo prototipo (`HistorialEstado` existe) | FALTA |
-| C3, C5 | Suspender, reanudar, cancelar | servicio `cambiar_estado_practica` sin vista | FALTA |
+| C2 | Alertas | `GET /api/v1/alertas/` | D (lectura de alertas visibles para el actor) |
+| C3 | Historial de estados | `HistorialPracticaView` (`apps/auditoria/api.py`) | SIN REGISTRO (#182) |
+| C3, C5 | Suspender, reanudar, cancelar | servicio `cambiar_estado_practica` sin vista HTTP pública | FALTA |
 | C4 | Cerrar práctica | solo prototipo | FALTA |
 | C6, A1, A2 | Consolidado y CSV | — | FALTA |
-| C7 | Configuración de carrera | modelo `ConfiguracionCarrera` sin API | FALTA |
+| C7 | Configuración de carrera | `PUT /api/v1/carreras/<codigo>/configuracion/` | D para escritura; FALTA `GET` para precargar el formulario |
 | N1, N2 | Entidades y convenios | modelo `EntidadReceptora` sin API | FALTA |
 | — | Asignar práctica y tutor | servicio `asignar_practica` sin vista | FALTA |
 
-## Brechas, por lo que desbloquean
+## Integración Angular en modo real
 
-1. **`GET /api/v1/me/`** (`usuarios`): lo necesita cualquier front para saber el rol tras el login.
-2. **Plan de actividades** (`actividades`): los servicios `enviar_plan`, `devolver_plan` y `aprobar_plan` ya existen. La aprobación del plan pone la práctica en curso; sin ella E4 responde 409 `practica_no_en_curso`.
-3. **Lecturas de E2**: detalle con entidad, tutores y período; lista de reportes; detalle de reporte.
-4. **Estado de la práctica** (C3, C4): servicios ya existentes sin vista.
-5. **Ampliar `/pendientes/`** con planes e informes.
-6. **Sin modelo ni servicio todavía**: informes, evaluación final, confirmación de la entidad, incumplimientos, alertas, consolidado, configuración de carrera, catálogo de entidades.
+- **Estudiante:** plan e informe final ya usan la API. #188 aporta el adaptador de reportes; sus pantallas y el consumo de la ficha ampliada siguen en #191 y #192, no cuentan como mergeados.
+- **Tutor académico:** la cola y la revisión de reportes e informes finales del estudiante están conectadas a la API (#180).
+- **Tutor de entidad:** practicantes, pendientes y confirmación están conectados (#190). Informe externo e incumplimiento se muestran como no disponibles en modo real.
+- **Coordinación:** las pantallas de configuración y cambios de estado todavía usan el proveedor del demo.
+
+## Brechas y orden de integración
+
+1. **Historial y evaluación:** #182 y #181 conservan sus respectivos dominios. Cada PR registra su vista y prueba el URLConf real. Integrar uno por vez y actualizar el segundo contra `develop` si ambos tocan `backend/config/urls.py`; volver a verificar OpenAPI.
+2. **RF-12 / C-17:** exponer la lectura de la configuración por carrera y modalidad para precargar el formulario de coordinación. Conservar el `PUT` existente y su alcance; cablear la pantalla real como corte de frontend.
+3. **RF-13 / C-15:** exponer las tres acciones de coordinación sobre `cambiar_estado_practica`, con alcance por carrera, motivo obligatorio al suspender o cancelar y prueba de ausencia de cambios ante rechazo. Sin reimplementar las transiciones.
+4. **Cierre y consolidado:** RF-09 sigue a RF-17; RF-19 sigue a ambos. La persistencia del informe comunitario depende de P-01; el retorno a «en curso» por devolución del informe del estudiante sigue pendiente de P-05.

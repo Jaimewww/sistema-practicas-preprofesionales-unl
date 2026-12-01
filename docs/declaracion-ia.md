@@ -79,6 +79,8 @@ Registro de integración — login Angular: Pi implementó la pantalla de acceso
 
 Registro de integración, issue #184: Pi implementó y probó la lectura de la confirmación del tutor de entidad en el listado y el detalle de reportes, por solicitud de Jaime. También actualizó la documentación del contrato. La revisión humana de este cambio queda pendiente; este registro no extiende la firma anterior al cambio.
 
+Registro de integración, issue #185: Pi contrastó el código y el OpenAPI de `develop` con la documentación, actualizó las matrices de API y trazabilidad y delimitó las brechas de RF-12 y RF-13. El corte es solo documental. La revisión humana del cambio queda pendiente; este registro no atribuye una firma nueva.
+
 **Firma**: Jaime Landázuri
 
 ---

@@ -76,7 +76,7 @@ Cada aporte entrega **una funcionalidad nueva** con: endpoint, tests (test-first
 | Aporte (orden) | Funcionalidad | Endpoints | Pantallas donde se incorpora |
 | --- | --- | --- | --- |
 | 1 — **API base + consulta de prácticas** (Jaime) | Consultar prácticas, estado y horas por rol (HU-04, HU-05) en JSON | `GET /api/v1/practicas/` · `GET /api/v1/practicas/<id>/` | Índice `/prototipo/` (nuevo: lista pantallas + API v1) · **real desde #101 (#78), ver §4** |
-| 2 — **Validaciones** (Ivett; reportes reales: Jaime, #122) | Validar o devolver planes/reportes/informes con observación (RF-03, RF-04) | Demo: `PATCH /prototipo/api/v1/pendientes/<clave>/` (§6). **Real para reportes semanales desde #122, ver §5.1**: `GET /api/v1/pendientes/` · `POST /api/v1/reportes/<id>/validar/` · `POST /api/v1/reportes/<id>/devolver/`. **Real para planes desde S8, ver §5.4**: `POST /api/v1/planes/<id>/aprobar/` · `…/devolver/`. Informes siguen solo en el demo | T2 (Revisar): muestra bajo el formulario el JSON de la respuesta; sin observación → `422` en el demo, `400` en la API real · **implementado (#60)**, ver §6 |
+| 2 — **Validaciones** (Ivett; reportes reales: Jaime, #122) | Validar o devolver planes/reportes/informes con observación (RF-03, RF-04) | Demo: `PATCH /prototipo/api/v1/pendientes/<clave>/` (§6). **Real para reportes semanales desde #122, ver §5.1**: `GET /api/v1/pendientes/` · `POST /api/v1/reportes/<id>/validar/` · `POST /api/v1/reportes/<id>/devolver/`. **Real para planes desde S8, ver §5.4**: `POST /api/v1/planes/<id>/aprobar/` · `…/devolver/`. **Real para informes finales del estudiante**, ver §5.6 | T2 (Revisar): muestra bajo el formulario el JSON de la respuesta; sin observación → `422` en el demo, `400` en la API real · **implementado (#60)**, ver §6 |
 | 3 — **Alertas y cierre** (Melissa) | Alertas activas del actor (RF-07) y cierre con guard (RF-09) | `GET /prototipo/api/v1/alertas/` · `POST /prototipo/api/v1/practicas/<id>/cierre/` | C2 (Alertas): contador del badge; C4 (Cerrar): el guard responde qué falta |
 | 4 — **Historial y legalización** (Doménica) | Historial inalterable (RF-10, HU-09) y marcaje de anexos (RF-04) | `GET /prototipo/api/v1/practicas/<id>/historial/` · `POST /prototipo/api/v1/anexos/<id>/legalizacion/` | D2 (detalle del director): pestaña de historial; S2 (Secretaría) · **implementado (#62), ver §9** |
 | 5 — **Reportes semanales** (Alejandro, #64) | Registrar horas por semana (RF-02, RF-15). **Real desde #101 (#78), ver §5**; desde C-03 (#157) suma actividades, evidencias PDF privadas y versionadas (RNF-05), lista, detalle ampliado y descarga autenticada (§5, §5.2) | `GET`/`POST /api/v1/practicas/<id>/reportes/` · `GET /api/v1/reportes/<id>/` · `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/` | E4 (Nuevo reporte semanal) |
@@ -127,6 +127,11 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 - **Rechazo sin efectos**: ningún error cambia la práctica, su estado, sus motivos ni el historial. Tampoco cambia `fecha_inicio_real`.
 - **Contrato OpenAPI**: la operación se publica en `/api/v1/schema/` y `/api/v1/docs/` con `jwtAuth`, cuerpo `RegistrarInicioPractica` (`fecha`) y respuestas `200`, `400`, `401`, `403`, `404` y `409`; las rutas `GET` de prácticas conservan su contrato sin cambios.
 - **Fuera de este aporte**: validar que la fecha caiga dentro del período, admitir correcciones y usar la fecha para el calendario de reportes y las alertas de RF-07 (T12).
+
+### 4.2 Configuración de carrera y transiciones de coordinación (RF-12, RF-13)
+
+- **RF-12 (C-17):** `PUT /api/v1/carreras/<codigo>/configuracion/` guarda la configuración por modalidad. Solo puede guardarla un coordinador de esa carrera. La ruta publica `PUT`, no `GET`: la lectura para precargar el formulario queda pendiente.
+- **RF-13 (C-15):** el servicio `cambiar_estado_practica` persiste la suspensión, la reanudación y la cancelación. Todavía no hay una operación HTTP real para que el coordinador las ejecute.
 
 ## 5. Registro de reportes semanales (#101, #78)
 
@@ -182,7 +187,7 @@ Ambas lecturas incluyen `confirmacion`: `null` si el reporte todavía no fue con
 
 Tres vistas DRF reales con el envelope de §2, solo para el **tutor académico** con asignación activa (`hasta` nulo) en la práctica del reporte; el staff no evita la regla. Cada decisión registra una `Validacion` con autor y fecha (RF-04) sobre la misma fila del reporte, y copia la decisión (`validado` o `devuelto`) al `estado_revision` de las evidencias de la versión vigente; las versiones anteriores conservan el suyo y un reporte sin evidencias no cambia ninguna.
 
-- `GET /api/v1/pendientes/` — cola del tutor: reportes `en_revision` de sus prácticas asignadas **en curso** (los de prácticas suspendidas, canceladas o cerradas no aparecen; CU-01 2b), del más reciente al más antiguo. `data` = lista de `{id, practica_id, semana, horas_reportadas, estado}`.
+- `GET /api/v1/pendientes/` — cola del tutor. Para los reportes semanales, lista los que están `en_revision` en sus prácticas asignadas **en curso** (CU-01 2b), del más reciente al más antiguo, con `{id, practica_id, semana, horas_reportadas, estado}`. La cola también incluye entradas de informes finales del estudiante, ver §5.6.
 - `POST /api/v1/reportes/<id>/validar/` — sin cuerpo; deja el reporte «validado» (decisión `aprobado`). No cambia el plan ni el estado de la práctica.
 - `POST /api/v1/reportes/<id>/devolver/` — cuerpo JSON `{"observacion": "…"}` obligatorio (no vacío tras recortar espacios); deja el reporte «devuelto» para que el estudiante lo corrija y reenvíe.
 
@@ -266,7 +271,7 @@ Orden de comprobación; la primera que falla responde y un rechazo no escribe na
 
 ### 5.5 Evaluación final de la práctica (C-11, RF-17, HU-11)
 
-- **Estado de integración**: el contrato de negocio y HTTP ya está implementado en la vista `EvaluacionFinalView` (`apps/actividades/api.py`), los DTOs (`apps/actividades/serializers.py`) y el servicio `registrar_evaluacion_final` (`apps/actividades/services.py`), con cobertura de pruebas montando la ruta en test. **La exposición de la ruta pública `POST /api/v1/practicas/<id>/evaluacion/` queda pendiente del registro global en `backend/config/urls.py` por Jaime** (límite de #155).
+- **Estado de integración**: el contrato de negocio y HTTP ya está implementado en la vista `EvaluacionFinalView` (`apps/actividades/api.py`), los DTOs (`apps/actividades/serializers.py`) y el servicio `registrar_evaluacion_final` (`apps/actividades/services.py`), con cobertura de pruebas montando la ruta en test. **`POST /api/v1/practicas/<id>/evaluacion/` todavía no está registrada en el URLConf real ni aparece en el OpenAPI público.** El registro y su verificación quedan en #181.
 - **Campos autorizados de entrada (`RegistrarEvaluacionFinalSerializer`)**: exactamente `{"porcentaje": <decimal 0..100, máx. 2 decimales>}`. Cualquier otro campo (`resultado`, `autor`, `autor_id`, `fecha`, `practica_id`, etc.) responde `400` y nunca se ignora.
 - **DTO de salida (`EvaluacionFinalSerializer`, `201`)**: `{id, practica_id, porcentaje, resultado, autor_id, fecha}`. El servidor calcula `resultado` según el Art. 339 (`aprobada` desde `70.00 %` y `no_aprobada` por debajo; `69.99 %` es `no_aprobada`) y fija `autor_id` y `fecha`.
 - **Precondiciones**: la práctica debe estar «en revisión final», tener la última versión del informe final del estudiante (`InformeEstudiante`) en estado `validado` y contar con el informe externo correspondiente (`InformeFinal` del tutor de entidad en laborales, o informe del proyecto de vinculación en comunitarias según HU-11 #3 y `spec.md:610`). Mientras no exista persistencia para el informe del proyecto de vinculación (P-01 abierta), una práctica comunitaria sin ese requisito se rechaza con `409 falta_informe_externo` sin crear evaluación. Registrar la evaluación **no** cambia `Practica.estado` ni escribe `HistorialEstado` (el cierre es RF-09).
@@ -281,6 +286,17 @@ Orden de comprobación; la primera que falla responde y un rechazo no escribe na
 | 6 | `409` | `evaluacion_ya_registrada` | La práctica ya tiene una evaluación final persistida |
 | 7 | `409` | `falta_informe_externo` | Falta el informe externo (laboral) o el informe del proyecto de vinculación (comunitaria, P-01) |
 | 8 | `409` | `falta_informe_estudiante` | Sin informe final del estudiante o con última versión no `validado` |
+
+### 5.6 Informes y confirmación del tutor de entidad (RF-08, RF-16)
+
+| Operación real | Alcance y estado |
+|---|---|
+| `GET/POST /api/v1/practicas/<id>/informe-final/` | El estudiante dueño presenta o reenvía su informe. La lectura devuelve la última versión a los actores con alcance sobre la práctica. |
+| `POST /api/v1/informes-estudiante/<id>/validar/` y `/devolver/` | El tutor académico decide el informe visible en su cola `GET /api/v1/pendientes/` con clave `informe-<id>`. |
+| `POST /api/v1/reportes/<id>/confirmacion/` | Sin cuerpo. El tutor de entidad confirma un reporte de su práctica laboral; `200` con `{id, reporte_id, tutor_entidad_id, fecha}`. Un duplicado responde `409 confirmacion_duplicada`; el estado del reporte no cambia. |
+| `POST /api/v1/practicas/<id>/informe-externo/` | El tutor de entidad registra el informe externo laboral. No hay `GET`; el informe comunitario sigue pendiente de P-01. |
+
+Para mostrar pendientes de confirmación, se leen los reportes de las prácticas visibles y se filtra por `confirmacion: null`. No se usa el `POST` para averiguar si ya estaban confirmados.
 
 ## 6. Validaciones implementadas (Ivett, #60)
 
@@ -351,6 +367,8 @@ Especificación y decisiones: [specs/002-api-alertas-cierre](../specs/002-api-al
 El director de carrera obtiene su historial de solo lectura y la Secretaría legaliza los anexos de cierre. Los dos endpoints reutilizan la fachada, los DTO y el estado firmado de las pantallas; D1/D2 y S1/S2 usan los mismos casos de uso, sin llamadas HTTP internas. Ninguno de los dos amplía el acceso del director ni de la Secretaría a las rutas anteriores (§1, RF-11).
 
 ### 9.1 Historial de la práctica (RF-10, HU-09)
+
+**API real:** #175 incorporó la vista de historial persistido. `GET /api/v1/practicas/<id>/historial/` todavía no está registrada en el URLConf real ni aparece en el OpenAPI público; la integración se sigue en #182. El ejemplo siguiente corresponde al prototipo y no consulta ese historial persistido.
 
 ```bash
 curl -H 'X-Rol: director' http://127.0.0.1:8000/prototipo/api/v1/practicas/8/historial/
