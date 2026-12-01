@@ -140,8 +140,11 @@ export class RevisarReporteReal {
         const a = document.createElement('a');
         a.href = url;
         a.download = ev.nombre;
+        document.body.appendChild(a);
         a.click();
-        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+        // Revocar en el mismo tick puede cortar la descarga en algunos navegadores (como en `coordinador/csv.util.ts`).
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
       error: (e: unknown) => {
         terminar();
