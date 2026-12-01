@@ -48,6 +48,8 @@ Actualización 27/11/2026 — C-03, issue #157 (PRs #172, #173 y #174): Pi (asis
 
 Actualización 30/11/2026 — issue #183, PR 1 (adaptador HTTP de los reportes del estudiante): Pi (asistente de desarrollo en terminal, con el perfil «el Gentleman», sobre Claude de Anthropic) analizó el issue contra `develop` y el contrato del backend, propuso el plan en tres PR, implementó `ReportesEstudianteHttp` (lista, detalle, creación multipart con actividades y PDF, reenvío, horas y descarga de evidencias como blob autenticado) y movió la descarga del tutor a `core/api/descarga.ts` para compartir el control de origen del Bearer. Escribió primero las pruebas con `HttpTestingController` (fallaron antes de la implementación y pasan después). Yo definí el alcance (el rol estudiante completo, según el reparto por rol de los issues #181 a #185), consulté a Jaime por el volumen `8ee8295` y autoricé cada paso. La verificación fue `npm test` (461 pruebas), `ng build` y `ng build --configuration real`, más una verificación y una revisión automática independientes; no se probó aún contra el backend en ejecución, porque las pantallas llegan en el PR siguiente.
 
+Actualización 01/12/2026 — descarga de evidencias en la revisión del tutor académico: Pi aplicó en `tutor-academico/revisar-reporte-real.ts` el mismo ajuste que el revisor pidió en el PR #191 para el estudiante: la URL temporal del PDF se revoca un segundo después del clic, igual que `coordinador/csv.util.ts`. Escribió primero la prueba (revocación diferida) y la vio fallar antes del cambio. Yo autoricé el ajuste. La verificación fue `npm test` (495 pruebas) y `ng build`; no se probó en navegador.
+
 **Firma**: Alejandro Padilla
 
 ---
