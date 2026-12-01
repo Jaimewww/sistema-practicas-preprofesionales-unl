@@ -2,6 +2,7 @@
 import { Route } from '@angular/router';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import { TutorAcademicoMock } from './tutor-academico.mock';
+import { EvaluacionFinalReal } from './evaluacion-final-real';
 import { NoDisponible } from './no-disponible';
 import { PendientesReal } from './pendientes-real';
 import { RevisarInformeReal } from './revisar-informe-real';
@@ -74,7 +75,8 @@ describe('Rutas del tutor académico en modo real', () => {
     expect(por('pendientes')).toBe(PendientesReal);
     expect(por('revisar/reporte')).toBe(RevisarReporteReal);
     expect(por('revisar/informe')).toBe(RevisarInformeReal);
-    for (const p of ['', 'tutorados', 'practica', 'evaluacion', 'revisar/plan']) expect(por(p), p).toBe(NoDisponible);
+    expect(por('evaluacion')).toBe(EvaluacionFinalReal);
+    for (const p of ['', 'tutorados', 'practica', 'revisar/plan']) expect(por(p), p).toBe(NoDisponible);
     expect(hojasReal.find((r) => r.path === '')?.data?.['foto']).toBe(true);
   });
 });
