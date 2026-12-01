@@ -62,17 +62,15 @@ export class PracticaLayoutReal {
   private readonly api = inject(PracticaEstudianteHttp);
   private readonly ruta = inject(ActivatedRoute);
 
-  /** Práctica de `?p=`; `null` mientras no haya una. */
-  protected readonly id = toSignal(this.ruta.queryParamMap.pipe(map((q) => idDeParam(q.get('p')))), {
-    initialValue: idDeParam(this.ruta.snapshot.queryParamMap.get('p')),
-  });
+  /** Práctica de `?p=`; `null` mientras no haya una. Una sola derivación para la cabecera y las pestañas. */
+  private readonly id$ = this.ruta.queryParamMap.pipe(
+    map((q) => idDeParam(q.get('p'))),
+    distinctUntilChanged(),
+  );
+  protected readonly id = toSignal(this.id$, { requireSync: true });
 
   protected readonly estado = toSignal(
-    this.ruta.queryParamMap.pipe(
-      map((q) => idDeParam(q.get('p'))),
-      distinctUntilChanged(),
-      switchMap((id) => (id === null ? of(inicial<Practica>()) : aEstado(this.api.practica(id)))),
-    ),
+    this.id$.pipe(switchMap((id) => (id === null ? of(inicial<Practica>()) : aEstado(this.api.practica(id))))),
     { initialValue: inicial<Practica>() },
   );
 

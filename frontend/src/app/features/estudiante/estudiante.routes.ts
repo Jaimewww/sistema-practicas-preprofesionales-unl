@@ -51,7 +51,7 @@ export function rutasEstudiante(useMock: boolean): Routes {
   const planInforme: Provider[] = useMock ? [] : [PlanInformeHttp];
   const reportes: Provider[] = useMock ? [] : [ReportesEstudianteHttp];
   const practica: Provider[] = useMock ? [] : [PracticaEstudianteHttp];
-  // Real: ninguna pantalla inyecta `EstudianteApi`, así que `EstudianteMock` no se provee (S1).
+  // Real: ninguna pantalla inyecta `EstudianteApi`, así que `EstudianteMock` no se provee: el modo real nunca cae en datos simulados.
   const prototipo: Provider[] = useMock ? [{ provide: EstudianteApi, useClass: EstudianteMock }] : [];
   return [
     {

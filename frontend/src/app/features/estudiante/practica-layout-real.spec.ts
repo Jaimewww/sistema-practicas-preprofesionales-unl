@@ -76,12 +76,23 @@ describe('PracticaLayoutReal', () => {
     expect(vista.querySelector('.hija')).not.toBeNull();
   });
 
-  it('un error del API se muestra sin inventar la cabecera', async () => {
-    const { vista } = await abrir('/estudiante/practica?p=9', () =>
+  it('un error del API se muestra sin inventar la cabecera y deja las pestañas y la sección', async () => {
+    const { vista } = await abrir('/estudiante/practica/plan?p=9', () =>
       throwError(() => new ApiError(404, 'no_encontrado', 'No encontrado.')),
     );
     expect(vista.textContent).toContain('No encontrado.');
     expect(vista.querySelector('.cabecera-datos')).toBeNull();
+    expect(vista.querySelector('app-pestanas a.activa')?.getAttribute('href')).toBe('/estudiante/practica/plan?p=9');
+    expect(vista.querySelector('.hija')).not.toBeNull();
+  });
+
+  it('si cambia ?p= en la misma ruta, pide la práctica nueva y las pestañas la siguen', async () => {
+    const { harness, vista, api } = await abrir('/estudiante/practica?p=1', (id) => of({ ...PRACTICA, id, horas_requeridas: id === 2 ? 240 : 160 }));
+    await harness.navigateByUrl('/estudiante/practica?p=2');
+    harness.detectChanges();
+    expect(api.practica).toHaveBeenLastCalledWith(2);
+    expect(vista.querySelector('.cabecera-datos')?.textContent).toContain('240');
+    expect(vista.querySelector('app-pestanas a')?.getAttribute('href')).toBe('/estudiante/practica?p=2');
   });
 
   it('mientras carga lo anuncia', async () => {
@@ -97,4 +108,13 @@ describe('PracticaLayoutReal', () => {
     expect(vista.textContent).toContain('Elija la práctica');
     expect(vista.querySelector('a.boton')?.getAttribute('href')).toBe('/estudiante/practica?p=1');
   });
+
+  for (const seccion of ['plan', 'reportes']) {
+    it(`un enlace directo a ${seccion} sin ?p= también lista las prácticas para elegir`, async () => {
+      const { vista, api } = await abrir(`/estudiante/practica/${seccion}`, () => of(PRACTICA));
+      expect(api.practica).not.toHaveBeenCalled();
+      expect(vista.querySelector('.hija')).toBeNull();
+      expect(vista.textContent).toContain('Elija la práctica');
+    });
+  }
 });

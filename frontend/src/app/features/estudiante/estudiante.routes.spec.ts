@@ -24,7 +24,7 @@ import { PracticaReportesReal } from './practica-reportes-real';
 import { ReporteSemana } from './reporte-semanal';
 import { ReporteSemanalReal } from './reporte-semanal-real';
 import { ReportesEstudianteHttp } from './reportes-estudiante.http';
-import { RUTAS_ESTUDIANTE, rutasEstudiante } from './estudiante.routes';
+import { rutasEstudiante } from './estudiante.routes';
 
 function aplanar(rutas: Route[], prefijo = ''): Route[] {
   return rutas.flatMap((r) => {
@@ -34,7 +34,8 @@ function aplanar(rutas: Route[], prefijo = ''): Route[] {
 }
 
 describe('Rutas del estudiante', () => {
-  const hojas = aplanar(RUTAS_ESTUDIANTE).filter((r) => r.component);
+  // Los `path`, títulos y migas no dependen del modo; se fija el simulado para no depender de `environment.useMock`.
+  const hojas = aplanar(rutasEstudiante(true)).filter((r) => r.component);
 
   it('cumple el contrato de rutas', () => {
     expect(hojas.map((r) => r.path)).toEqual([
@@ -58,10 +59,6 @@ describe('Rutas del estudiante', () => {
       expect(ruta.data['migas'], ruta.path).toBeInstanceOf(Array);
     }
     expect(hojas.find((r) => r.path === '')?.data?.['foto']).toBe(true);
-  });
-
-  it('registra EstudianteApi en los providers del padre', () => {
-    expect(RUTAS_ESTUDIANTE[0].providers).toHaveLength(1);
   });
 
   it('provee EstudianteMock solo en modo simulado', () => {

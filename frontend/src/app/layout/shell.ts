@@ -112,7 +112,7 @@ export class Shell {
   });
   /**
    * En modo real el periodo y la semana del estudiante dependen de su práctica y salen hoy de las
-   * constantes del demo: se ocultan solo para ese rol hasta que lleguen del API (L12).
+   * constantes del demo: se ocultan solo para ese rol hasta que lleguen del API.
    */
   readonly mostrarPeriodo = computed(() => this.demo || this.rol().clave !== 'estudiante');
   /** Notificaciones sin leer; el contador solo se pinta si hay alguna. */
