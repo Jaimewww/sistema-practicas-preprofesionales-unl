@@ -10,8 +10,11 @@ import { descargarBlob } from '../../core/api/descarga';
  * Solo habla con el API real: no cae al demo ni inventa datos.
  *
  *   GET  /pendientes/                       -> reportes e informes en revisión
+ *   GET  /practicas/                        -> prácticas asignadas al tutor
+ *   GET  /practicas/{id}/                   -> detalle básico de una práctica
  *   GET  /reportes/{id}/                    -> detalle del reporte
  *   GET  /practicas/{id}/informe-final/     -> última versión del informe (404 si no hay)
+ *   POST /practicas/{id}/evaluacion/        -> registra la evaluación final (RF-17, C-11)
  *   POST /reportes/{id}/validar|devolver/   (devolver exige `observacion`)
  *   POST /informes-estudiante/{id}/validar|devolver/
  */
@@ -27,6 +30,16 @@ export class TutorAcademicoHttp {
       .pipe(map((lista) => lista.map((p) => ('clave' in p && p.clave ? { ...p, tipo: 'informe' as const } : { ...p, tipo: 'reporte' as const }) as PendienteReal)));
   }
 
+  /** Prácticas visibles para el tutor académico autenticado. */
+  practicas(): Observable<PracticaResumenReal[]> {
+    return this.api.get<PracticaResumenReal[]>('/practicas/');
+  }
+
+  /** Detalle básico de una práctica visible para el tutor. */
+  practica(practicaId: number): Observable<PracticaResumenReal> {
+    return this.api.get<PracticaResumenReal>(`/practicas/${practicaId}/`);
+  }
+
   reporte(id: number): Observable<ReporteDetalle> {
     return this.api.get<ReporteDetalle>(`/reportes/${id}/`);
   }
@@ -34,6 +47,11 @@ export class TutorAcademicoHttp {
   /** Un 404 llega como `ApiError(404)`: significa que la práctica todavía no tiene informe. */
   informe(practicaId: number): Observable<InformeDetalle> {
     return this.api.get<InformeDetalle>(`/practicas/${practicaId}/informe-final/`);
+  }
+
+  /** Registra la evaluación final (C-11): solo envía `porcentaje`; el servidor calcula `resultado`. */
+  registrarEvaluacion(practicaId: number, porcentaje: number | string): Observable<EvaluacionFinalReal> {
+    return this.api.post<EvaluacionFinalReal>(`/practicas/${practicaId}/evaluacion/`, { porcentaje });
   }
 
   /** Descarga el PDF como `blob` por el cliente autenticado (el interceptor agrega el Bearer). */
@@ -102,4 +120,24 @@ export interface InformeDetalle {
   estado: string;
   fecha: string;
   devolucion: unknown;
+}
+
+/** `PracticaCardSerializer`: proyección mínima de una práctica visible para el tutor. */
+export interface PracticaResumenReal {
+  id: number;
+  estudiante_id: number;
+  tipo: 'laboral' | 'comunitaria';
+  subtipo: string;
+  estado: string;
+  horas_requeridas: number;
+}
+
+/** `EvaluacionFinalSerializer`: respuesta 201 de `POST /api/v1/practicas/{id}/evaluacion/`. */
+export interface EvaluacionFinalReal {
+  id: number;
+  practica_id: number;
+  porcentaje: string;
+  resultado: 'aprobada' | 'no_aprobada';
+  autor_id: number;
+  fecha: string;
 }
