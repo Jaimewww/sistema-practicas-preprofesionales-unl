@@ -36,8 +36,14 @@ PRIMERA_OBSERVACION = "Detalle las semanas 3 y 4."
 SEGUNDA_OBSERVACION = "Falta la evidencia de la semana 4."
 CAMPOS_REPORTE = {"id", "semana", "horas_reportadas", "estado", "fecha_registro"}
 CAMPOS_DEVOLUCION = {"observacion", "autor_id", "fecha"}
-# C-03 (D7): el detalle ampliado suma estos campos a los legados.
-CAMPOS_AMPLIADOS = {"actividades", "version", "evidencias", "devoluciones"}
+# Campos añadidos al detalle legado (C-03 y confirmación RF-08).
+CAMPOS_AMPLIADOS = {
+    "actividades",
+    "version",
+    "evidencias",
+    "devoluciones",
+    "confirmacion",
+}
 
 
 def crear_usuario(username, rol, carrera=None):

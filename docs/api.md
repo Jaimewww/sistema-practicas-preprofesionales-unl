@@ -91,6 +91,8 @@ Cada aporte entrega **una funcionalidad nueva** con: endpoint, tests (test-first
 | `200` + `data` con una tarjeta (`id`, `estudiante_id`, `tipo`, `subtipo`, `estado`, `horas_requeridas`) | Detalle de una práctica visible |
 | `404 no_encontrado` | El detalle no existe **o** está fuera del alcance del actor; las dos respuestas son idénticas |
 
+En ambas lecturas, el estudiante autenticado puede pedir `?vista=estudiante` para ampliar la tarjeta de sus propias prácticas. Se agregan `periodo` (con fechas), `entidad`, `tutor_academico` vigente, `tutor_entidad` y `fecha_inicio_real`. Los valores aún no registrados aparecen como `null`. No devuelve la semana actual ni las horas acumuladas; para las horas, usá `/api/v1/practicas/<id>/horas/`. Para cualquier otro rol, sin el parámetro o con otro valor, la tarjeta base no cambia.
+
 El contrato queda en `/api/v1/schema/` y `/api/v1/docs/` (Swagger), con 200 y 404 documentados para el detalle; con `DEBUG` apagado ambos exigen un access token (§10). Las rutas de demo equivalentes (lista y detalle con `{"practicas": [...]}`) **se retiraron**.
 
 Desde C-03 (#157) los reportes de una práctica se leen en la API real con `GET /api/v1/practicas/<id>/reportes/` y `GET /api/v1/reportes/<id>/` (§5, «Lectura de reportes y evidencias»), con el mismo alcance de filas; el tutor académico sigue viendo su cola de reportes en revisión con `GET /api/v1/pendientes/` (§5.1).
@@ -171,6 +173,8 @@ curl -s -X POST -H 'Content-Type: application/json' \
 - `GET /api/v1/reportes/<id>/` — `200` con el detalle de un reporte.
 
 Cada detalle trae los campos legados `id`, `semana`, `horas_reportadas`, `estado`, `fecha_registro` y `devolucion` (§5.1), más `actividades` (vacío en el alta JSON), `version` (la vigente: la mayor de sus evidencias, o 1 sin ninguna), `evidencias` de todas las versiones y `devoluciones` (todas las devoluciones `{observacion, autor_id, fecha}`, de la más antigua a la última). Cada evidencia es `{id, version, autor_id, estado_revision, nombre, tamano_bytes, subida_en, descarga}`: `autor_id` es quien subió esa versión y `estado_revision` (`en_revision`, `validado` o `devuelto`) es el de esa versión.
+
+Ambas lecturas incluyen `confirmacion`: `null` si el reporte todavía no fue confirmado por un tutor de entidad, u objeto `{tutor_entidad_id, fecha}` con el ID del tutor que confirmó y la fecha ISO 8601. Esta confirmación es independiente de `estado` y no amplía el alcance de filas de las lecturas.
 
 `descarga` es la ruta autenticada `GET /api/v1/reportes/<id>/evidencias/<evidencia_id>/`, la única salida del archivo: no hay `MEDIA_URL` ni URL pública. Responde `200` con `Content-Type: application/pdf` como adjunto con el nombre original; sin token, `401 no_autenticado`; y una evidencia de una práctica fuera del alcance, de otro reporte, inexistente o cuyo archivo falta o no se puede leer responden el mismo `404 no_encontrado`.
 

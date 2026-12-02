@@ -7,6 +7,13 @@ prácticas; pasarle una consulta vacía sigue devolviendo vacío. El detalle de 
 práctica fuera de su alcance responde 404, igual que una que no existe. La tarjeta
 expone lo mínimo y nada sensible (sin motivos ni proyecto).
 
+El opt-in ``?vista=estudiante`` (C-02, RF-05) amplía esa tarjeta **solo** para el
+actor guardado con rol estudiante y sobre sus propias filas. Añade únicamente
+metadatos reales que las pantallas usan —período con fechas, entidad, tutor
+académico vigente, tutor de entidad y fecha real de inicio ya registrada— sin
+inventar semana o calendario ni duplicar las horas de ``/horas/``. Sin el
+parámetro, o desde otro rol, el payload y las consultas base no cambian.
+
 ``POST /api/v1/practicas/{id}/inicio/`` (T11, RF-11) es el adaptador HTTP fino del
 servicio de dominio ``registrar_inicio_practica``: no añade reglas de negocio, solo
 lee el cuerpo estricto, acota la práctica al alcance del actor y traduce el
@@ -30,7 +37,13 @@ from datetime import date
 from typing import Any, NoReturn, cast
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
+from django.db.models import Prefetch
+from drf_spectacular.utils import (
+    OpenApiParameter,
+    OpenApiResponse,
+    extend_schema,
+    extend_schema_view,
+)
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -47,7 +60,7 @@ from apps.actividades.services import (
     registrar_informe_externo,
     ultima_devolucion_informe_estudiante,
 )
-from apps.practicas.models import Practica
+from apps.practicas.models import AsignacionTutor, Practica
 from apps.practicas.services import registrar_inicio_practica
 from apps.reportes.api import DevolucionSerializer
 from apps.seguridad.permissions import (
@@ -56,7 +69,10 @@ from apps.seguridad.permissions import (
     rol_requerido,
 )
 from apps.usuarios.models import Usuario
-from apps.usuarios.permissions import practicas_visibles_para
+from apps.usuarios.permissions import (
+    practicas_visibles_para,
+    rol_y_practicas_visibles_para,
+)
 
 
 # Es un ``Serializer`` explícito y no un ``ModelSerializer``: el ``Meta`` anidado
@@ -78,20 +94,165 @@ class PracticaCardSerializer(serializers.Serializer):
     horas_requeridas = serializers.IntegerField(read_only=True)
 
 
-@extend_schema_view(get=extend_schema(summary="Prácticas visibles para el actor"))
-class PracticasListaView(SinFilaEs401, generics.ListAPIView):
+VISTA_ESTUDIANTE = "estudiante"
+ATRIBUTO_TUTOR_ACTIVO = "asignaciones_tutor_activas"
+
+PARAMETRO_VISTA = OpenApiParameter(
+    name="vista",
+    type=str,
+    location=OpenApiParameter.QUERY,
+    required=False,
+    enum=[VISTA_ESTUDIANTE],
+    description=(
+        "Opt-in de la tarjeta ampliada. El valor «estudiante» agrega a la tarjeta "
+        "base `periodo` (con sus fechas), `entidad`, `tutor_academico` vigente, "
+        "`tutor_entidad` y `fecha_inicio_real` cuando el servidor ya la registró. "
+        "Solo aplica al actor guardado con rol estudiante sobre sus propias "
+        "prácticas; cualquier otro rol o valor conserva la tarjeta base. No "
+        "incluye horas acumuladas (`/horas/`) ni semana o calendario."
+    ),
+)
+
+
+class PeriodoResumenSerializer(serializers.Serializer):
+    """Período de la práctica: nombre y fechas inclusivas guardadas."""
+
+    id = serializers.IntegerField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+    fecha_inicio = serializers.DateField(read_only=True)
+    fecha_fin = serializers.DateField(read_only=True)
+
+
+class EntidadResumenSerializer(serializers.Serializer):
+    """Entidad receptora de la práctica: identificación y nombre."""
+
+    id = serializers.IntegerField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+
+
+class UsuarioResumenSerializer(serializers.Serializer):
+    """Usuario referido por la práctica: identificación y nombre visible."""
+
+    id = serializers.IntegerField(read_only=True)
+    nombre = serializers.CharField(read_only=True)
+
+
+def _tutor_academico_actual(practica: Practica) -> AsignacionTutor | None:
+    """Asignación vigente (``hasta`` nulo) ya precargada o leída de la fila.
+
+    La vista precarga ``ATRIBUTO_TUTOR_ACTIVO`` con una sola consulta para toda
+    la lista; esta función solo consulta cuando se serializa una práctica fuera
+    de esa ruta, para no introducir una consulta por fila en el HTTP.
+    """
+    precargadas = getattr(practica, ATRIBUTO_TUTOR_ACTIVO, None)
+    if precargadas is not None:
+        return precargadas[0] if precargadas else None
+    return (
+        practica.asignaciones_tutor.filter(hasta__isnull=True)
+        .select_related("tutor_academico")
+        .first()
+    )
+
+
+class PracticaEstudianteSerializer(serializers.Serializer):
+    """Tarjeta ampliada del estudiante: la base más los metadatos de pantalla.
+
+    Solo la sirve ``?vista=estudiante`` al estudiante dueño guardado; el resto de
+    los clientes sigue recibiendo ``PracticaCardSerializer``. Añade el período con
+    sus fechas, la entidad, el tutor académico vigente, el tutor de entidad y la
+    fecha real de inicio, únicamente cuando el servidor ya la registró. No
+    calcula semana, calendario ni contadores: las horas acumuladas son de
+    ``GET /api/v1/practicas/{id}/horas/``.
+    """
+
+    id = serializers.BigIntegerField(read_only=True, label="ID")
+    estudiante_id = serializers.IntegerField(read_only=True)
+    tipo = serializers.ChoiceField(choices=Practica.Tipo.choices, read_only=True)
+    subtipo = serializers.ChoiceField(choices=Practica.Subtipo.choices, read_only=True)
+    estado = serializers.ChoiceField(choices=Practica.Estado.choices, read_only=True)
+    horas_requeridas = serializers.IntegerField(read_only=True)
+    periodo = PeriodoResumenSerializer(read_only=True)
+    entidad = EntidadResumenSerializer(read_only=True)
+    tutor_academico = serializers.SerializerMethodField()
+    tutor_entidad = UsuarioResumenSerializer(read_only=True)
+    fecha_inicio_real = serializers.DateField(read_only=True)
+
+    def get_tutor_academico(self, practica: Practica) -> dict[str, Any] | None:
+        """Tutor académico vigente, o ``None`` si la práctica aún no lo tiene."""
+        asignacion = _tutor_academico_actual(practica)
+        if asignacion is None:
+            return None
+        return UsuarioResumenSerializer(asignacion.tutor_academico).data
+
+
+class VistaEstudianteMixin:
+    """Opt-in de la tarjeta ampliada para el estudiante dueño guardado.
+
+    ``?vista=estudiante`` solo amplía la respuesta cuando el rol persistido del
+    actor es ``estudiante``; el alcance de T019 ya limita sus filas a las propias.
+    Cualquier otro rol o valor del parámetro conserva la tarjeta base y su
+    consulta, así que el contrato de los clientes existentes no cambia. El rol y
+    el alcance se resuelven una sola vez por petición y la ampliación usa
+    ``select_related``/``Prefetch`` para no agregar consultas por fila.
+    """
+
+    _alcance_estudiante = None
+    _vista_estudiante = False
+
+    def _resolver_alcance(self):
+        peticion = getattr(self, "request", None)
+        if peticion is None:
+            self._vista_estudiante = False
+            return Practica.objects.none()
+        if self._alcance_estudiante is None:
+            rol, consulta = rol_y_practicas_visibles_para(peticion.user)
+            self._alcance_estudiante = consulta
+            self._vista_estudiante = (
+                rol == Usuario.Rol.ESTUDIANTE
+                and peticion.query_params.get("vista") == VISTA_ESTUDIANTE
+            )
+        return self._alcance_estudiante
+
+    def get_queryset(self):
+        consulta = self._resolver_alcance()
+        if not self._vista_estudiante:
+            return consulta
+        return consulta.select_related(
+            "periodo", "entidad", "tutor_entidad"
+        ).prefetch_related(
+            Prefetch(
+                "asignaciones_tutor",
+                queryset=AsignacionTutor.objects.filter(
+                    hasta__isnull=True
+                ).select_related("tutor_academico"),
+                to_attr=ATRIBUTO_TUTOR_ACTIVO,
+            )
+        )
+
+    def get_serializer_class(self):
+        self._resolver_alcance()
+        if self._vista_estudiante:
+            return PracticaEstudianteSerializer
+        return PracticaCardSerializer
+
+
+@extend_schema_view(
+    get=extend_schema(
+        summary="Prácticas visibles para el actor",
+        parameters=[PARAMETRO_VISTA],
+    )
+)
+class PracticasListaView(VistaEstudianteMixin, SinFilaEs401, generics.ListAPIView):
     """``GET /api/v1/practicas/``: prácticas visibles del actor (RF-11)."""
 
     serializer_class = PracticaCardSerializer
     permission_classes = (PermitirPracticaVisible,)
 
-    def get_queryset(self):
-        return practicas_visibles_para(self.request.user)
-
 
 @extend_schema_view(
     get=extend_schema(
         summary="Detalle de una práctica visible para el actor",
+        parameters=[PARAMETRO_VISTA],
         responses={
             200: PracticaCardSerializer,
             404: OpenApiResponse(
@@ -103,15 +264,12 @@ class PracticasListaView(SinFilaEs401, generics.ListAPIView):
         },
     )
 )
-class PracticaDetalleView(SinFilaEs401, generics.RetrieveAPIView):
+class PracticaDetalleView(VistaEstudianteMixin, SinFilaEs401, generics.RetrieveAPIView):
     """``GET /api/v1/practicas/{id}/``: 404 fuera del alcance o inexistente."""
 
     serializer_class = PracticaCardSerializer
     permission_classes = (PermitirPracticaVisible,)
     lookup_url_kwarg = "practica_id"
-
-    def get_queryset(self):
-        return practicas_visibles_para(self.request.user)
 
 
 MENSAJE_INICIO = (

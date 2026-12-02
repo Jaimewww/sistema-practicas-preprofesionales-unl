@@ -72,6 +72,7 @@ CAMPOS_DETALLE = {
     "estado",
     "fecha_registro",
     "devolucion",
+    "confirmacion",
     "actividades",
     "version",
     "evidencias",
