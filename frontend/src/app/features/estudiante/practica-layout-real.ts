@@ -2,19 +2,20 @@ import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
+import { formatoFecha } from '../../core/demo';
 import { inicial } from '../../core/estado-ui';
 import { Aviso, Insignia, Pestanas, Tarjeta, type PestanaItem } from '../../shared/ui';
-import type { Practica } from '../practicas/practica.model';
 import { aEstado } from './estudiante.util';
 import { MisPracticasReal } from './mis-practicas-real';
-import { PracticaEstudianteHttp } from './practica-estudiante.http';
+import { PracticaEstudianteHttp, type PracticaEstudiante } from './practica-estudiante.http';
 import { idDeParam, insigniaEstadoReal, textoEstadoReal, textoTipoReal } from './practica-real.util';
 import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
- * Marco real de «Mi práctica»: cabecera parcial con `GET /practicas/{id}/` (tipo, estado y horas
- * requeridas; entidad, periodo, tutores y carrera llegan con la ficha ampliada) y las pestañas,
- * que siempre llevan `?p=<id>` para que la activa coincida con la URL.
+ * Marco real de «Mi práctica»: cabecera con la ficha de `GET /practicas/{id}/?vista=estudiante`
+ * (tipo, estado, horas requeridas, entidad, período, inicio real y tutores; lo que aún no tiene
+ * el servidor se muestra pendiente, y la carrera no está en el contrato) y las pestañas, que
+ * siempre llevan `?p=<id>` para que la activa coincida con la URL.
  *
  * Sin `?p=` no se supone la práctica 1 del demo: se listan las visibles para elegir, como en el
  * plan de actividades real.
@@ -37,6 +38,14 @@ import { EstadoPantalla } from './ui/estado-pantalla';
                 <div><dt>Tipo</dt><dd>{{ textoTipo(p) }}</dd></div>
                 <div><dt>Estado</dt><dd><app-insignia [tipo]="insignia(p.estado)" [texto]="textoEstado(p.estado)" /></dd></div>
                 <div><dt>Horas requeridas</dt><dd>{{ p.horas_requeridas }} h</dd></div>
+                <div><dt>Entidad receptora</dt><dd>{{ p.entidad?.nombre ?? 'Sin asignar' }}</dd></div>
+                <div>
+                  <dt>Periodo académico</dt>
+                  <dd>{{ p.periodo.nombre }} · {{ fecha(p.periodo.fecha_inicio) }} – {{ fecha(p.periodo.fecha_fin) }}</dd>
+                </div>
+                <div><dt>Inicio real</dt><dd>{{ p.fecha_inicio_real ? fecha(p.fecha_inicio_real) : 'Sin registrar' }}</dd></div>
+                <div><dt>Tutor académico</dt><dd>{{ p.tutor_academico?.nombre ?? 'Sin asignar' }}</dd></div>
+                <div><dt>Tutor de entidad</dt><dd>{{ p.tutor_entidad?.nombre ?? 'Sin asignar' }}</dd></div>
               </dl>
             </div>
           </app-tarjeta>
@@ -70,9 +79,11 @@ export class PracticaLayoutReal {
   protected readonly id = toSignal(this.id$, { requireSync: true });
 
   protected readonly estado = toSignal(
-    this.id$.pipe(switchMap((id) => (id === null ? of(inicial<Practica>()) : aEstado(this.api.practica(id))))),
-    { initialValue: inicial<Practica>() },
+    this.id$.pipe(switchMap((id) => (id === null ? of(inicial<PracticaEstudiante>()) : aEstado(this.api.practica(id))))),
+    { initialValue: inicial<PracticaEstudiante>() },
   );
+
+  protected readonly fecha = formatoFecha;
 
   protected readonly textoTipo = textoTipoReal;
   protected readonly textoEstado = textoEstadoReal;

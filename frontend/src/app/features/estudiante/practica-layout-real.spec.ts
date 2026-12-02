@@ -5,22 +5,33 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Observable, of, throwError } from 'rxjs';
 import { ApiError } from '../../core/api/envelope';
-import type { Practica } from '../practicas/practica.model';
 import { PracticasApi } from '../practicas/practicas.api';
-import { PracticaEstudianteHttp } from './practica-estudiante.http';
+import { PracticaEstudianteHttp, type PracticaEstudiante } from './practica-estudiante.http';
 import { PracticaLayoutReal } from './practica-layout-real';
 
 @Component({ template: '<p class="hija">hija</p>' })
 class Hija {}
 
-const PRACTICA: Practica = { id: 1, estudiante_id: 7, tipo: 'laboral', subtipo: 'pasantia', estado: 'en_curso', horas_requeridas: 160 };
+const PRACTICA: PracticaEstudiante = {
+  id: 1,
+  estudiante_id: 7,
+  tipo: 'laboral',
+  subtipo: 'pasantia',
+  estado: 'en_curso',
+  horas_requeridas: 160,
+  periodo: { id: 3, nombre: '2026-2027 S1', fecha_inicio: '2026-10-05', fecha_fin: '2027-02-26' },
+  entidad: { id: 2, nombre: 'GAD Municipal de Loja' },
+  tutor_academico: { id: 11, nombre: 'Roberto Paredes' },
+  tutor_entidad: { id: 12, nombre: 'Ana Torres' },
+  fecha_inicio_real: '2026-10-12',
+};
 
 /**
- * Marco real de «Mi práctica»: cabecera parcial con `GET /practicas/{id}/` (tipo, estado y horas
- * requeridas) y pestañas que siempre llevan `?p=<id>`. Sin `?p=` no supone la práctica 1.
+ * Marco real de «Mi práctica»: cabecera con la ficha de `GET /practicas/{id}/?vista=estudiante`
+ * y pestañas que siempre llevan `?p=<id>`. Sin `?p=` no supone la práctica 1.
  */
 describe('PracticaLayoutReal', () => {
-  async function abrir(url: string, practica: (id: number) => Observable<Practica>, listar = () => of([PRACTICA])) {
+  async function abrir(url: string, practica: (id: number) => Observable<PracticaEstudiante>, listar = () => of([PRACTICA])) {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([
@@ -44,18 +55,48 @@ describe('PracticaLayoutReal', () => {
     return { harness, vista: harness.fixture.nativeElement as HTMLElement, api: TestBed.inject(PracticaEstudianteHttp) };
   }
 
-  it('la cabecera muestra solo tipo/subtipo, estado y horas requeridas del API', async () => {
+  /** Texto de cada `<dd>` por su `<dt>`. */
+  function datosDe(vista: HTMLElement): Record<string, string> {
+    const pares = [...vista.querySelectorAll('.cabecera-datos dl > div')].map((d) => [
+      d.querySelector('dt')?.textContent?.trim() ?? '',
+      d.querySelector('dd')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    ]);
+    return Object.fromEntries(pares);
+  }
+
+  it('la cabecera muestra la ficha ampliada del API y nada que el contrato no ofrece', async () => {
     const { vista, api } = await abrir('/estudiante/practica?p=1', () => of(PRACTICA));
     expect(api.practica).toHaveBeenCalledWith(1);
-    const datos = vista.querySelector('.cabecera-datos')!;
-    const etiquetas = [...datos.querySelectorAll('dt')].map((dt) => dt.textContent?.trim());
-    expect(etiquetas).toEqual(['Tipo', 'Estado', 'Horas requeridas']);
-    expect(datos.textContent).toContain('Práctica laboral · Pasantía');
-    expect(datos.textContent).toContain('En curso');
-    expect(datos.textContent).toContain('160');
-    for (const ausente of ['Entidad receptora', 'Periodo académico', 'Tutor académico', 'Carrera', 'Rezagada', 'Al día']) {
+    expect(datosDe(vista)).toEqual({
+      Tipo: 'Práctica laboral · Pasantía',
+      Estado: 'En curso',
+      'Horas requeridas': '160 h',
+      'Entidad receptora': 'GAD Municipal de Loja',
+      'Periodo académico': '2026-2027 S1 · 05/10/2026 – 26/02/2027',
+      'Inicio real': '12/10/2026',
+      'Tutor académico': 'Roberto Paredes',
+      'Tutor de entidad': 'Ana Torres',
+    });
+    for (const ausente of ['Carrera', 'Semana', 'Rezagada', 'Al día']) {
       expect(vista.textContent, ausente).not.toContain(ausente);
     }
+  });
+
+  it('los campos opcionales en null se muestran como pendientes, sin inventar datos', async () => {
+    const sinAsignar = { ...PRACTICA, entidad: null, tutor_academico: null, tutor_entidad: null, fecha_inicio_real: null };
+    const { vista } = await abrir('/estudiante/practica?p=1', () => of(sinAsignar));
+    const datos = datosDe(vista);
+    expect(datos['Entidad receptora']).toBe('Sin asignar');
+    expect(datos['Tutor académico']).toBe('Sin asignar');
+    expect(datos['Tutor de entidad']).toBe('Sin asignar');
+    expect(datos['Inicio real']).toBe('Sin registrar');
+    expect(datos['Periodo académico']).toBe('2026-2027 S1 · 05/10/2026 – 26/02/2027');
+  });
+
+  it('la ayudantía de investigación se muestra con su etiqueta, no con el código', async () => {
+    const { vista } = await abrir('/estudiante/practica?p=1', () => of({ ...PRACTICA, subtipo: 'ayudantia_investigacion' }));
+    expect(datosDe(vista)['Tipo']).toBe('Práctica laboral · Ayudantía de investigación');
+    expect(vista.textContent).not.toContain('ayudantia_investigacion');
   });
 
   it('las pestañas llevan siempre ?p=<id> y la activa coincide también con ?p=1', async () => {
@@ -96,7 +137,7 @@ describe('PracticaLayoutReal', () => {
   });
 
   it('mientras carga lo anuncia', async () => {
-    const { vista } = await abrir('/estudiante/practica?p=1', () => new Observable<Practica>());
+    const { vista } = await abrir('/estudiante/practica?p=1', () => new Observable<PracticaEstudiante>());
     expect(vista.textContent).toContain('Cargando');
   });
 

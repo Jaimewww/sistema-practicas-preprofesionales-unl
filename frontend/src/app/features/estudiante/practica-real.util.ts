@@ -4,8 +4,8 @@ import type { TipoInsignia } from '../../shared/ui';
 import type { Practica } from '../practicas/practica.model';
 
 /**
- * Textos de la tarjeta de práctica del API (`PracticaCardSerializer`: tipo, subtipo, estado y
- * horas requeridas). Las claves son las `TextChoices` de `backend/apps/practicas/models.py`;
+ * Textos de la tarjeta de práctica del API (`PracticaCardSerializer` y la ficha ampliada de
+ * `?vista=estudiante`). Las claves son las `TextChoices` de `backend/apps/practicas/models.py`;
  * un valor desconocido se muestra tal cual en vez de inventar otro.
  */
 const TIPO: Record<string, string> = { laboral: 'Práctica laboral', comunitaria: 'Práctica comunitaria' };
@@ -13,6 +13,7 @@ const SUBTIPO: Record<string, string> = {
   practica: 'Práctica',
   pasantia: 'Pasantía',
   ayudantia_docencia: 'Ayudantía de docencia',
+  ayudantia_investigacion: 'Ayudantía de investigación',
 };
 
 /** «Práctica laboral · Pasantía»; la comunitaria no tiene subtipo. */
