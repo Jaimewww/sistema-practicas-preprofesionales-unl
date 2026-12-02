@@ -63,6 +63,17 @@ export class ReportesEstudianteHttp {
   }
 }
 
+/** Límite del backend por evidencia (ADR 0005): PDF de hasta 5 MB. */
+const TAMANO_MAXIMO_EVIDENCIA = 5 * 1024 * 1024;
+
+/** Valida las evidencias con los límites del backend; devuelve el primer error o `null`. */
+export function errorDeEvidencias(archivos: File[], obligatorias: boolean): string | null {
+  if (obligatorias && archivos.length === 0) return 'Adjunte al menos un archivo PDF.';
+  if (archivos.some((a) => !a.name.toLowerCase().endsWith('.pdf'))) return 'Solo se aceptan archivos PDF.';
+  if (archivos.some((a) => a.size > TAMANO_MAXIMO_EVIDENCIA)) return 'Cada PDF puede pesar hasta 5 MB.';
+  return null;
+}
+
 /** Lo que el formulario entrega para crear un reporte con actividades y PDFs. */
 export interface NuevoReporteEstudiante {
   semana: number;
@@ -94,6 +105,14 @@ export interface ReporteEstudiante {
   evidencias: EvidenciaReal[];
   /** Historial completo de devoluciones, de la más antigua a la última. */
   devoluciones: DevolucionReporte[];
+  /** Confirmación del tutor de la entidad; `null` mientras no confirme. */
+  confirmacion: ConfirmacionReporte | null;
+}
+
+/** Confirmación del tutor de la entidad receptora sobre el reporte. */
+export interface ConfirmacionReporte {
+  tutor_entidad_id: number;
+  fecha: string;
 }
 
 /** Respuesta 200 de `POST /reportes/{id}/reenviar/`. */

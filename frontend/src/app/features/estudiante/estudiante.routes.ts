@@ -7,6 +7,7 @@ import { EstudianteMock } from './estudiante.mock';
 import { InformeFinal } from './informe-final';
 import { InformeFinalReal } from './informe-final-real';
 import { MisPracticas } from './mis-practicas';
+import { NuevoReporteReal } from './nuevo-reporte-real';
 import { PlanActividades } from './plan-actividades';
 import { PlanActividadesReal } from './plan-actividades-real';
 import { PlanInformeHttp } from './plan-informe.http';
@@ -14,8 +15,11 @@ import { PracticaLayout } from './practica-layout';
 import { PracticaPlan } from './practica-plan';
 import { PracticaPlanReal } from './practica-plan-real';
 import { PracticaReportes } from './practica-reportes';
+import { PracticaReportesReal } from './practica-reportes-real';
 import { PracticaResumen } from './practica-resumen';
 import { ReporteSemana } from './reporte-semanal';
+import { ReporteSemanalReal } from './reporte-semanal-real';
+import { ReportesEstudianteHttp } from './reportes-estudiante.http';
 import { TableroEstudiante } from './tablero-estudiante';
 
 const INICIO = { texto: 'Inicio', enlace: '/estudiante' };
@@ -34,10 +38,12 @@ const pantalla = (useMock: boolean, demo: Type<unknown>, real: Type<unknown>): T
  * Plan de actividades, pestaña Plan e informe final ya tienen variante real (C-09 y C-10): cada
  * entrada conserva su `path`, título y migas y elige el componente con `environment.useMock`.
  * En modo real la entrada provee `PlanInformeHttp`, el adaptador que habla con el API; en modo
- * simulado no se provee nada y la pantalla es la de siempre. Ninguna otra entrada cambia.
+ * simulado no se provee nada y la pantalla es la de siempre. Los reportes semanales (C-03) siguen
+ * el mismo patrón con `ReportesEstudianteHttp`. Ninguna otra entrada cambia.
  */
 export function rutasEstudiante(useMock: boolean): Routes {
   const planInforme: Provider[] = useMock ? [] : [PlanInformeHttp];
+  const reportes: Provider[] = useMock ? [] : [ReportesEstudianteHttp];
   return [
     {
       path: '',
@@ -81,7 +87,8 @@ export function rutasEstudiante(useMock: boolean): Routes {
             },
             {
               path: 'reportes',
-              component: PracticaReportes,
+              component: pantalla(useMock, PracticaReportes, PracticaReportesReal),
+              providers: reportes,
               title: 'Reportes semanales · Prácticas UNL',
               data: {
                 titulo: 'Reportes semanales',
@@ -100,10 +107,11 @@ export function rutasEstudiante(useMock: boolean): Routes {
             migas: [INICIO, PRACTICAS, MI_PRACTICA, { texto: 'Plan de actividades' }],
           },
         },
-        // E4 reutiliza el componente existente (también sigue en /reportes/nuevo).
+        // E4: en demo reutiliza el componente existente (también sigue en /reportes/nuevo).
         {
           path: 'reportes/nuevo',
-          component: NuevoReporte,
+          component: pantalla(useMock, NuevoReporte, NuevoReporteReal),
+          providers: reportes,
           title: 'Registrar horas · Prácticas UNL',
           data: {
             titulo: 'Registrar horas',
@@ -116,7 +124,8 @@ export function rutasEstudiante(useMock: boolean): Routes {
         },
         {
           path: 'reporte',
-          component: ReporteSemana,
+          component: pantalla(useMock, ReporteSemana, ReporteSemanalReal),
+          providers: reportes,
           title: 'Reporte semanal · Prácticas UNL',
           data: {
             titulo: 'Reporte semanal',

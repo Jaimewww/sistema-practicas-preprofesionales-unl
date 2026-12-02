@@ -30,6 +30,7 @@ describe('ReportesEstudianteHttp', () => {
     version: 1,
     evidencias: [{ id: 5, version: 1, autor_id: 7, estado_revision: 'devuelto', nombre: 'semana3.pdf', tamano_bytes: 1024, subida_en: '2026-11-20T10:00:00Z', descarga: '/api/v1/reportes/9/evidencias/5/' }],
     devoluciones: [{ observacion: 'Falta la firma', autor_id: 4, fecha: '2026-11-21T09:00:00Z' }],
+    confirmacion: { tutor_entidad_id: 8, fecha: '2026-11-22T08:00:00Z' },
   };
 
   beforeEach(() => {
@@ -39,7 +40,10 @@ describe('ReportesEstudianteHttp', () => {
     servicio = TestBed.inject(ReportesEstudianteHttp);
     http = TestBed.inject(HttpTestingController);
   });
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    TestBed.inject(SesionService).limpiarSesion();
+  });
 
   it('reportes: GET /practicas/{id}/reportes/ devuelve la lista tal cual, en el orden del API', async () => {
     const segundo = { ...DETALLE, id: 10, semana: 4, estado: 'en_revision' as const, devolucion: null, devoluciones: [] };
@@ -142,7 +146,7 @@ describe('ReportesEstudianteHttp', () => {
 
   describe('descargarEvidencia', () => {
     const RUTA = '/api/v1/reportes/9/evidencias/5/';
-    const URL_OK = 'http://localhost:8000/api/v1/reportes/9/evidencias/5/';
+    const URL_OK = new URL(environment.apiBaseUrl).origin + RUTA;
 
     it('GET blob autenticado a la ruta del contrato, sin /archivo/ ni /api/v1 duplicado', async () => {
       TestBed.inject(SesionService).guardarTokens('tok-123');
@@ -168,6 +172,7 @@ describe('ReportesEstudianteHttp', () => {
 
     it('rechaza una ruta de otro origen sin enviar ninguna petición', async () => {
       const e = (await firstValueFrom(servicio.descargarEvidencia('https://evil.example/api/v1/x/')).catch((x: ApiError) => x)) as ApiError;
+      expect(e.status).toBe(-1);
       expect(e.detail).toBe('No se pudo descargar el archivo.');
       http.expectNone(() => true);
     });
