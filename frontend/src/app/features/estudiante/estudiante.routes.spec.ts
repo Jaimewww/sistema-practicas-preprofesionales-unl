@@ -8,6 +8,7 @@ import { EstudianteMock } from './estudiante.mock';
 import { MisPracticas } from './mis-practicas';
 import { NoDisponibleEstudiante } from './no-disponible';
 import { PracticaResumen } from './practica-resumen';
+import { PracticaResumenReal } from './practica-resumen-real';
 import { TableroEstudiante } from './tablero-estudiante';
 import { MisPracticasReal } from './mis-practicas-real';
 import { NuevoReporteReal } from './nuevo-reporte-real';
@@ -134,12 +135,17 @@ describe('Rutas del estudiante según environment.useMock', () => {
     expect(marco(demo)?.providers ?? []).toEqual([]);
   });
 
-  it('tablero y resumen son NoDisponibleEstudiante en real y conservan el prototipo en simulado', () => {
-    const resumen = (rutas: Route[]) => rutas.find((r) => r.path === 'practica' && !r.children);
+  it('el tablero es NoDisponibleEstudiante en real y conserva el prototipo en simulado', () => {
     expect(ruta(real, '')?.component).toBe(NoDisponibleEstudiante);
-    expect(resumen(real)?.component).toBe(NoDisponibleEstudiante);
     expect(ruta(demo, '')?.component).toBe(TableroEstudiante);
+  });
+
+  it('el resumen usa en real las horas y reportes del API y en simulado el prototipo', () => {
+    const resumen = (rutas: Route[]) => rutas.find((r) => r.path === 'practica' && !r.children);
+    expect(resumen(real)?.component).toBe(PracticaResumenReal);
+    expect(resumen(real)?.providers).toEqual([ReportesEstudianteHttp]);
     expect(resumen(demo)?.component).toBe(PracticaResumen);
+    expect(resumen(demo)?.providers ?? []).toEqual([]);
   });
 
   it('en modo real ninguna pantalla es del prototipo que inyecta EstudianteApi', () => {

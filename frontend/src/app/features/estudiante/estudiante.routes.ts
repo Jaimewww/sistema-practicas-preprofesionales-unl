@@ -21,6 +21,7 @@ import { PracticaPlanReal } from './practica-plan-real';
 import { PracticaReportes } from './practica-reportes';
 import { PracticaReportesReal } from './practica-reportes-real';
 import { PracticaResumen } from './practica-resumen';
+import { PracticaResumenReal } from './practica-resumen-real';
 import { ReporteSemana } from './reporte-semanal';
 import { ReporteSemanalReal } from './reporte-semanal-real';
 import { ReportesEstudianteHttp } from './reportes-estudiante.http';
@@ -38,14 +39,15 @@ const pantalla = (useMock: boolean, demo: Type<unknown>, real: Type<unknown>): T
  * Rutas de «Estudiante» (prefijo `/estudiante`). Las pantallas del rol van en `children` con su
  * `data: { titulo, migas }`; en modo simulado `EstudianteApi` → `EstudianteMock` va en `providers`
  * del padre porque las pantallas del prototipo lo inyectan. En modo real no se provee: cada pantalla
- * usa su adaptador HTTP o `NoDisponibleEstudiante` (tablero y resumen esperan la ficha ampliada).
+ * usa su adaptador HTTP o `NoDisponibleEstudiante` (el tablero depende de la semana actual, que el
+ * API no ofrece).
  *
  * Plan de actividades, pestaña Plan e informe final ya tienen variante real (C-09 y C-10): cada
  * entrada conserva su `path`, título y migas y elige el componente con `environment.useMock`.
  * En modo real la entrada provee `PlanInformeHttp`, el adaptador que habla con el API; en modo
  * simulado no se provee nada y la pantalla es la de siempre. Los reportes semanales (C-03) siguen
- * el mismo patrón con `ReportesEstudianteHttp`; Mis prácticas usa `PracticasApi` y el marco de la
- * práctica, `PracticaEstudianteHttp`.
+ * el mismo patrón con `ReportesEstudianteHttp` (también el resumen); Mis prácticas usa `PracticasApi`
+ * y el marco de la práctica, `PracticaEstudianteHttp` con la ficha de `?vista=estudiante`.
  */
 export function rutasEstudiante(useMock: boolean): Routes {
   const planInforme: Provider[] = useMock ? [] : [PlanInformeHttp];
@@ -81,7 +83,8 @@ export function rutasEstudiante(useMock: boolean): Routes {
           children: [
             {
               path: '',
-              component: pantalla(useMock, PracticaResumen, NoDisponibleEstudiante),
+              component: pantalla(useMock, PracticaResumen, PracticaResumenReal),
+              providers: reportes,
               title: 'Mi práctica · Prácticas UNL',
               data: { titulo: 'Mi práctica', migas: [INICIO, PRACTICAS, { texto: 'Mi práctica' }] },
             },

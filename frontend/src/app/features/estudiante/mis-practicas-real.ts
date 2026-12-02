@@ -10,8 +10,8 @@ import { insigniaEstadoReal, textoEstadoReal, textoTipoReal } from './practica-r
 import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
- * E1 real · Mis prácticas desde `GET /practicas/`. La tarjeta del API solo trae tipo, subtipo,
- * estado y horas requeridas: entidad, periodo, tutores y avance llegan con la ficha ampliada.
+ * E1 real · Mis prácticas desde `GET /practicas/` (tarjeta base: tipo, subtipo, estado y horas
+ * requeridas). La ficha ampliada de `?vista=estudiante` se muestra al abrir «Mi práctica».
  * Cada práctica lleva a «Mi práctica» con `?p=<id>`.
  */
 @Component({
