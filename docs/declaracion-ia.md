@@ -117,6 +117,12 @@ Las verificaciones de implementación de #53 y #61 siguen atribuidas a Codex seg
 | --- | --- | --- | --- |
 | Antigravity (Google DeepMind, asistente de desarrollo) | Implementación de la evaluación final real en backend (`EvaluacionFinal`, migración `0007`, servicio, DTOs, vista con OpenAPI, pruebas y documentación) | La IA revisó el issue #155, `spec.md`, `data-model.md` y el backend existente, propuso el plan e implementó el modelo, migración, servicio `registrar_evaluacion_final`, serializers, `EvaluacionFinalView`, 29 pruebas y la documentación de `docs/api.md` y `apps/actividades/README.md`. Yo definí las decisiones de negocio (exigir informe externo solo en prácticas laborales y exigir informe final del estudiante validado), confirmé el límite de no tocar `backend/config/urls.py` ni `backend/apps/practicas/api.py`, solicité commits atómicos excluyendo `entregables/` y pedí verificar y aplicar rebase sobre `origin/develop` actualizado antes de abrir el PR. | `manage.py check` sin observaciones, `makemigrations --check` limpio, prueba de migración ida y vuelta (`0007 → 0006 → 0007`) y 29 pruebas nuevas (unitarias, integración HTTP y OpenAPI) en verde. La revisión de Jaime, el cableado en `backend/config/urls.py` y la prueba cruzada quedan pendientes en el PR #176. |
 
+### Actualización 03/12/2026 — Menú lateral: ocultar periodo demo en modo real (issue #194)
+
+| Herramienta | Actividad | Alcance (qué hizo la IA / qué revisó el humano) | Revisión |
+| --- | --- | --- | --- |
+| Antigravity (Google DeepMind, asistente de desarrollo) | Ocultar la tarjeta «Periodo académico» / «Semana X de Y» del demo en modo real para todos los roles y pruebas por rol en ambos modos | La IA revisó el issue #194, comprobó que el backend no expone ningún endpoint global de período académico vigente ni semana actual, propuso el plan y tras mi aprobación actualizó `shell.ts` (`mostrarPeriodo = this.demo`), `shell.html` (`@if (mostrarPeriodo)`) y agregó 16 pruebas en `shell.spec.ts` cubriendo los 8 roles en modo demo y modo real. Yo aprobé el plan y solicité commits atómicos por responsabilidad, push y creación del PR con la plantilla del equipo. | `npm test` (95/95 archivos, 537/537 pruebas en verde), `npm run build` (demo) y `ng build --configuration real` (real) sin errores. Revisión del PR y prueba cruzada pendientes. |
+
 **Firma**: Melissa Contento
 
 ---
