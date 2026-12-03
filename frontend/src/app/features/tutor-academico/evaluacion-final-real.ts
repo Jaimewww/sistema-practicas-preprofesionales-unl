@@ -2,14 +2,14 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, throwError } from 'rxjs';
+import { catchError, forkJoin, of, type Subscription, throwError } from 'rxjs';
 import { ApiError } from '../../core/api/envelope';
 import { formatoFecha } from '../../core/demo';
 import { estadoDeError, mensajeDeError } from '../../core/errores';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
-import { Aviso, Contador, Insignia, Tarjeta, type TipoInsignia } from '../../shared/ui';
-import { idDeParam, insigniaEstado, RUTA_PENDIENTES } from './real.util';
+import { Aviso, Insignia, Tarjeta, type TipoInsignia } from '../../shared/ui';
+import { idDeParam, insigniaEstado, RUTA_EVALUACION, RUTA_PENDIENTES } from './real.util';
 import {
   TutorAcademicoHttp,
   type EvaluacionFinalReal as EvaluacionFinalDto,
@@ -18,8 +18,6 @@ import {
 } from './tutor-academico.http';
 import { EstadoPantalla } from './ui/estado-pantalla';
 import { MINIMO_APROBACION } from './ui/formulario-evaluacion';
-
-const RUTA_EVALUACION = '/tutor-academico/evaluacion';
 
 const ESTADO_PRACTICA: Record<string, { tipo: TipoInsignia; texto: string }> = {
   asignada: { tipo: 'info', texto: 'Asignada' },
@@ -34,6 +32,35 @@ type VistaReal =
   | { modo: 'lista'; practicas: PracticaResumenReal[] }
   | { modo: 'detalle'; practica: PracticaResumenReal; informe: InformeDetalle | null };
 
+type PorcentajeParseado =
+  | { valido: true; numero: number; texto: string }
+  | { valido: false; error: string };
+
+const PATRON_PORCENTAJE = /^\d+(?:\.\d{1,2})?$/;
+
+/** Valida el porcentaje capturado: obligatorio, en [0, 100] y con hasta dos decimales. */
+function parsearPorcentaje(crudo: string | null | undefined): PorcentajeParseado {
+  const limpio = (crudo ?? '').trim();
+  if (limpio === '') {
+    return { valido: false, error: 'El porcentaje de desempeño es obligatorio.' };
+  }
+  const normalizado = limpio.replace(',', '.');
+  if (!PATRON_PORCENTAJE.test(normalizado)) {
+    return {
+      valido: false,
+      error: 'Ingresa un porcentaje válido entre 0 y 100 con hasta dos decimales.',
+    };
+  }
+  const numero = Number(normalizado);
+  if (!Number.isFinite(numero) || numero < 0 || numero > 100) {
+    return {
+      valido: false,
+      error: 'El porcentaje de desempeño debe estar entre 0 y 100.',
+    };
+  }
+  return { valido: true, numero, texto: numero.toFixed(2) };
+}
+
 /**
  * T5 real · Evaluación final (RF-17, HU-11, C-11) contra `POST /api/v1/practicas/{id}/evaluacion/`.
  * Solo habla con la API real: no cae al mock ni inventa informes o evaluaciones.
@@ -42,7 +69,7 @@ type VistaReal =
  */
 @Component({
   selector: 'app-evaluacion-final-real',
-  imports: [ReactiveFormsModule, RouterLink, Aviso, Contador, Insignia, Tarjeta, EstadoPantalla],
+  imports: [ReactiveFormsModule, RouterLink, Aviso, Insignia, Tarjeta, EstadoPantalla],
   template: `
     @let e = estado();
     @if (e.tipo === 'exito') {
@@ -73,7 +100,11 @@ type VistaReal =
                       <td>{{ p.horas_requeridas }} h</td>
                       <td><app-insignia [tipo]="estadoPractica(p.estado).tipo" [texto]="estadoPractica(p.estado).texto" /></td>
                       <td>
-                        <a class="vinculo" [routerLink]="rutaEvaluacion" [queryParams]="{ p: p.id }">Evaluar</a>
+                        @if (p.estado === 'en_revision_final') {
+                          <a class="vinculo" [routerLink]="rutaEvaluacion" [queryParams]="{ p: p.id }">Evaluar</a>
+                        } @else {
+                          <span class="texto">No disponible</span>
+                        }
                       </td>
                     </tr>
                   }
@@ -85,6 +116,7 @@ type VistaReal =
       } @else {
         @let p = vista.practica;
         @let inf = vista.informe;
+        @let pct = porcentaje();
         <div class="grilla">
           <app-tarjeta [titulo]="'Evaluación final · Práctica n.º ' + p.id" [span]="8">
             <div class="cuerpo">
@@ -132,36 +164,54 @@ type VistaReal =
 
               <div class="campo">
                 <label [for]="'porcentaje-' + p.id">Desempeño <span class="req" aria-hidden="true">*</span></label>
-                <app-contador
-                  etiqueta="Desempeño"
-                  [idControl]="'porcentaje-' + p.id"
-                  [ayudaId]="'porcentaje-' + p.id + '-ayuda'"
-                  [min]="0"
-                  [max]="100"
-                  [paso]="1"
-                  unidad="%"
-                  [requerido]="true"
-                  [formControl]="control"
-                />
+                <span class="entrada-porcentaje">
+                  <input
+                    [id]="'porcentaje-' + p.id"
+                    type="text"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="70.00"
+                    [attr.aria-describedby]="'porcentaje-' + p.id + '-ayuda'"
+                    [attr.aria-invalid]="!pct.valido"
+                    required
+                    [formControl]="control"
+                  />
+                  <span class="entrada-porcentaje__unidad" aria-hidden="true">%</span>
+                </span>
                 <p class="campo__mensaje" [id]="'porcentaje-' + p.id + '-ayuda'">
                   Porcentaje de 0 a 100 (hasta dos decimales). La práctica queda «aprobada» desde {{ minimo }} % y «no aprobada» por debajo (Art. 339).
                 </p>
               </div>
 
-              <div class="medidor" [class.ok]="aprobada()" role="img" [attr.aria-label]="'Porcentaje de desempeño: ' + valor() + ' %'">
-                <span class="g" [style.width.%]="valor()"></span><span class="u"></span>
+              <div
+                class="medidor"
+                [class.ok]="aprobada()"
+                role="img"
+                [attr.aria-label]="pct.valido ? 'Porcentaje de desempeño: ' + pct.texto + ' %' : 'Porcentaje de desempeño sin definir'"
+              >
+                <span class="g" [style.width.%]="pct.valido ? pct.numero : 0"></span><span class="u"></span>
               </div>
 
               <div class="resultado">
                 <strong>Resultado estimado:</strong>
                 <span class="resultado" aria-live="polite">
-                  <app-insignia [tipo]="aprobada() ? 'ok' : 'bad'" [texto]="aprobada() ? 'Aprobada' : 'No aprobada'" />
-                  <span>{{ valor() }} % {{ aprobada() ? '(desde ' + minimo + ' % se aprueba)' : '(por debajo de ' + minimo + ' %)' }}</span>
+                  @if (pct.valido) {
+                    <app-insignia [tipo]="aprobada() ? 'ok' : 'bad'" [texto]="aprobada() ? 'Aprobada' : 'No aprobada'" />
+                    <span>{{ pct.texto }} % {{ aprobada() ? '(desde ' + minimo + ' % se aprueba)' : '(por debajo de ' + minimo + ' %)' }}</span>
+                  } @else {
+                    <app-insignia tipo="warn" texto="Por definir" />
+                    <span>{{ pct.error }}</span>
+                  }
                 </span>
               </div>
 
               <div class="acciones-fila">
-                <button type="button" class="boton" [disabled]="!!registrada() || guardando()" (click)="guardar(p.id)">
+                <button
+                  type="button"
+                  class="boton"
+                  [disabled]="p.estado !== 'en_revision_final' || !!registrada() || guardando()"
+                  (click)="guardar(p.id, p.estado)"
+                >
                   {{ guardando() ? 'Guardando…' : 'Guardar evaluación' }}
                 </button>
                 <a class="boton-secundario" [routerLink]="rutaEvaluacion">Otras prácticas</a>
@@ -214,29 +264,36 @@ export class EvaluacionFinalReal {
   protected readonly fecha = (f: string) => formatoFecha(f.slice(0, 10));
 
   protected readonly estado = signal<EstadoUi<VistaReal>>(cargando());
-  protected readonly control = new FormControl<number | null>(70);
-  private readonly bruto = toSignal(this.control.valueChanges, { initialValue: 70 });
-  protected readonly valor = computed(() => {
-    const n = Number(this.bruto());
-    if (Number.isNaN(n)) return 0;
-    return Math.max(0, Math.min(100, n));
+  protected readonly control = new FormControl<string>('70.00', { nonNullable: true });
+  private readonly bruto = toSignal(this.control.valueChanges, { initialValue: this.control.value });
+  protected readonly porcentaje = computed(() => parsearPorcentaje(this.bruto()));
+  protected readonly aprobada = computed(() => {
+    const p = this.porcentaje();
+    return p.valido && p.numero >= MINIMO_APROBACION;
   });
-  protected readonly aprobada = computed(() => this.valor() >= MINIMO_APROBACION);
   protected readonly errores = signal<string[]>([]);
   protected readonly guardando = signal(false);
   protected readonly registrada = signal<EvaluacionFinalDto | null>(null);
 
+  private seleccion = 0;
+  private cargaSub?: Subscription;
+  private envioSub?: Subscription;
+
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const token = ++this.seleccion;
+      this.cargaSub?.unsubscribe();
+      this.envioSub?.unsubscribe();
+
       const raw = params.get('p');
       this.errores.set([]);
       this.registrada.set(null);
       this.guardando.set(false);
       this.control.enable({ emitEvent: false });
-      this.control.setValue(70);
+      this.control.setValue('70.00');
 
       if (raw === null || raw.trim() === '') {
-        this.cargarLista();
+        this.cargarLista(token);
         return;
       }
       const id = idDeParam(raw);
@@ -244,7 +301,7 @@ export class EvaluacionFinalReal {
         this.estado.set(estadoDeError(new ApiError(400, 'validacion', 'El identificador de práctica no es válido.')));
         return;
       }
-      this.cargarDetalle(id);
+      this.cargarDetalle(id, token);
     });
   }
 
@@ -256,51 +313,71 @@ export class EvaluacionFinalReal {
     return ESTADO_PRACTICA[estado] ?? { tipo: 'info', texto: estado };
   }
 
-  private cargarLista(): void {
+  private cargarLista(token: number): void {
     this.estado.set(cargando());
-    this.api
+    this.cargaSub = this.api
       .practicas()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (lista) => this.estado.set(lista.length ? exito({ modo: 'lista', practicas: lista }) : vacio()),
-        error: (e: unknown) => this.estado.set(estadoDeError(e)),
+        next: (lista) => {
+          if (token !== this.seleccion) return;
+          this.estado.set(lista.length ? exito({ modo: 'lista', practicas: lista }) : vacio());
+        },
+        error: (e: unknown) => {
+          if (token !== this.seleccion) return;
+          this.estado.set(estadoDeError(e));
+        },
       });
   }
 
-  private cargarDetalle(practicaId: number): void {
+  private cargarDetalle(practicaId: number, token: number): void {
     this.estado.set(cargando());
     const informe$ = this.api.informe(practicaId).pipe(
       catchError((err: unknown) => (err instanceof ApiError && err.status === 404 ? of(null) : throwError(() => err))),
     );
-    forkJoin({
+    this.cargaSub = forkJoin({
       practica: this.api.practica(practicaId),
       informe: informe$,
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ practica, informe }) => this.estado.set(exito({ modo: 'detalle', practica, informe })),
-        error: (e: unknown) => this.estado.set(estadoDeError(e)),
+        next: ({ practica, informe }) => {
+          if (token !== this.seleccion) return;
+          this.estado.set(exito({ modo: 'detalle', practica, informe }));
+        },
+        error: (e: unknown) => {
+          if (token !== this.seleccion) return;
+          this.estado.set(estadoDeError(e));
+        },
       });
   }
 
-  protected guardar(practicaId: number): void {
-    const raw = this.control.value;
-    if (raw === null || raw === undefined || Number.isNaN(Number(raw))) {
-      this.errores.set(['El porcentaje de desempeño es obligatorio y debe estar entre 0 y 100.']);
+  protected guardar(practicaId: number, estadoPractica: string): void {
+    if (estadoPractica !== 'en_revision_final') {
+      this.errores.set(['Solo se puede registrar la evaluación final cuando la práctica está en revisión final.']);
       return;
     }
+    const parsed = parsearPorcentaje(this.control.value);
+    if (!parsed.valido) {
+      this.errores.set([parsed.error]);
+      return;
+    }
+    const token = this.seleccion;
+    this.envioSub?.unsubscribe();
     this.errores.set([]);
     this.guardando.set(true);
-    this.api
-      .registrarEvaluacion(practicaId, raw)
+    this.envioSub = this.api
+      .registrarEvaluacion(practicaId, parsed.texto)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
+          if (token !== this.seleccion) return;
           this.guardando.set(false);
           this.registrada.set(r);
           this.control.disable({ emitEvent: false });
         },
         error: (e: unknown) => {
+          if (token !== this.seleccion) return;
           this.guardando.set(false);
           if (e instanceof ApiError) {
             const campos = Object.values(e.campos).flat();
