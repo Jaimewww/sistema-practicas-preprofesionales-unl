@@ -1,6 +1,7 @@
 import type { TipoInsignia } from '../../shared/ui';
 
 export const RUTA_PENDIENTES = '/tutor-academico/pendientes';
+export const RUTA_EVALUACION = '/tutor-academico/evaluacion';
 
 export const INSIGNIA_ESTADO: Record<string, { tipo: TipoInsignia; texto: string }> = {
   en_revision: { tipo: 'warn', texto: 'En revisión' },

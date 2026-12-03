@@ -108,7 +108,9 @@ export function rutasTutorAcademico(useMock: boolean): Routes {
           title: 'Evaluación final · Prácticas UNL',
           data: {
             titulo: 'Evaluación final',
-            migas: [INICIO, TUTORADOS, PRACTICA, { texto: 'Evaluación final' }],
+            migas: useMock
+              ? [INICIO, TUTORADOS, PRACTICA, { texto: 'Evaluación final' }]
+              : [PENDIENTES, { texto: 'Evaluación final' }],
           },
         },
       ],

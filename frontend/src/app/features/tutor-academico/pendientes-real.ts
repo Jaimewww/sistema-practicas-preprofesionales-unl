@@ -4,7 +4,7 @@ import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
 import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
-import { insigniaEstado, type AvisoRevision } from './real.util';
+import { insigniaEstado, RUTA_EVALUACION, type AvisoRevision } from './real.util';
 import { TutorAcademicoHttp, type PendienteReal } from './tutor-academico.http';
 import { EstadoPantalla } from './ui/estado-pantalla';
 
@@ -19,6 +19,9 @@ import { EstadoPantalla } from './ui/estado-pantalla';
         <app-aviso class="span-12" tipo="ok"><strong>{{ a.titulo }}</strong> {{ a.texto }}</app-aviso>
       }
       <app-tarjeta titulo="Reportes e informes por revisar" [span]="12">
+        <div class="acciones-fila" style="margin-bottom: var(--espacio-3);">
+          <a class="boton-secundario boton-sm" [routerLink]="evaluacion">Evaluación final</a>
+        </div>
         @if (e.tipo === 'exito') {
           <div class="tabla">
             <table class="tbl" id="tabla-pendientes">
@@ -62,6 +65,7 @@ export class PendientesReal {
   private readonly api = inject(TutorAcademicoHttp);
   protected readonly estado = signal<EstadoUi<PendienteReal[]>>(cargando());
   protected readonly aviso = signal<AvisoRevision | null>(null);
+  protected readonly evaluacion = RUTA_EVALUACION;
   protected readonly estadoDe = (p: PendienteReal) => insigniaEstado(p.estado);
 
   constructor() {
