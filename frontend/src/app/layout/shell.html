@@ -39,12 +39,14 @@
       </ul>
     </nav>
 
-    <div class="periodo" role="group" aria-label="Periodo académico">
-      <small>Periodo académico</small>
-      <b>{{ periodo.nombre }}</b>
-      <div class="periodo__barra" role="img" [attr.aria-label]="'Semana ' + periodo.semana + ' de ' + periodo.semanas"><i [style.width.%]="avancePeriodo"></i></div>
-      <span>Semana {{ periodo.semana }} de {{ periodo.semanas }}</span>
-    </div>
+    @if (mostrarPeriodo) {
+      <div class="periodo" role="group" aria-label="Periodo académico">
+        <small>Periodo académico</small>
+        <b>{{ periodo.nombre }}</b>
+        <div class="periodo__barra" role="img" [attr.aria-label]="'Semana ' + periodo.semana + ' de ' + periodo.semanas"><i [style.width.%]="avancePeriodo"></i></div>
+        <span>Semana {{ periodo.semana }} de {{ periodo.semanas }}</span>
+      </div>
+    }
     <app-mascota [nombre]="primerNombre()" />
     <div class="unl"><img src="/img/logo-unl.png" alt="Universidad Nacional de Loja" width="299" height="108" /></div>
   </aside>

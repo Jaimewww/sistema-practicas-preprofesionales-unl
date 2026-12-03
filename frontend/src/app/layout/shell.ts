@@ -77,7 +77,8 @@ export class Shell {
   readonly roles = ROLES;
   readonly rutaTablero = rutaTablero;
 
-  /** Periodo que muestra la tarjeta lateral (valores de la propuesta de diseño). */
+  /** Periodo que muestra la tarjeta lateral en modo demo; en modo real se oculta para todos los roles hasta que el API exponga el periodo vigente. */
+  readonly mostrarPeriodo = this.demo;
   readonly periodo = { nombre: PERIODO, semana: SEMANA_ACTUAL, semanas: TOTAL_SEMANAS };
   readonly avancePeriodo = Math.round((this.periodo.semana / this.periodo.semanas) * 100);
 
