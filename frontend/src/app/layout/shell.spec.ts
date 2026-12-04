@@ -109,6 +109,38 @@ describe('Shell', () => {
     expect(vista.querySelector('.usuario__nombre')?.textContent).toContain('Rectorado UNL');
   });
 
+  async function montarReal(rol: string, url: string) {
+    TestBed.configureTestingModule({
+      imports: [Shell],
+      providers: [
+        provideRouter([{ path: url.slice(1), component: Pagina, title: 'Tablero · Prácticas UNL' }]),
+        { provide: DEMO_MODE, useValue: false },
+        {
+          provide: SesionService,
+          useValue: { perfil: () => ({ nombre: 'Ada Lovelace', rol }), autenticado: () => true },
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('en modo demo el estudiante ve el periodo y la semana del menú lateral', async () => {
+    const { vista } = await montar();
+    expect(vista.querySelector('aside .periodo')?.textContent).toMatch(/Semana \d+ de \d+/);
+  });
+
+  it('en modo real el menú lateral del estudiante no muestra el periodo ni la semana del demo', async () => {
+    const vista = await montarReal('estudiante', '/estudiante');
+    expect(vista.querySelector('aside a[href="/estudiante/mis-practicas"]')).not.toBeNull();
+    expect(vista.querySelector('aside .periodo')).toBeNull();
+    expect(vista.querySelector('aside')?.textContent).not.toMatch(/Semana \d+ de \d+/);
+  });
+
   it('en modo real muestra la cuenta y el tablero del perfil, sin campana ni selector demo', async () => {
     TestBed.configureTestingModule({
       imports: [Shell],

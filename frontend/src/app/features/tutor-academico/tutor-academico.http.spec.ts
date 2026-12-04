@@ -110,6 +110,40 @@ describe('TutorAcademicoHttp', () => {
     expect(e.campos['observacion']).toBeTruthy();
   });
 
+  it('practicas y practica: GET /practicas/ y GET /practicas/{id}/', async () => {
+    const lista = firstValueFrom(servicio.practicas());
+    const rLista = http.expectOne(`${base}/practicas/`);
+    expect(rLista.request.method).toBe('GET');
+    rLista.flush(ok([{ id: 5, estudiante_id: 2, tipo: 'laboral', subtipo: 'practica', estado: 'en_revision_final', horas_requeridas: 160 }]));
+    expect((await lista)[0].id).toBe(5);
+
+    const detalle = firstValueFrom(servicio.practica(5));
+    const rDetalle = http.expectOne(`${base}/practicas/5/`);
+    expect(rDetalle.request.method).toBe('GET');
+    rDetalle.flush(ok({ id: 5, estudiante_id: 2, tipo: 'laboral', subtipo: 'practica', estado: 'en_revision_final', horas_requeridas: 160 }));
+    expect((await detalle).estado).toBe('en_revision_final');
+  });
+
+  it('registrarEvaluacion: POST /practicas/{id}/evaluacion/ con solo porcentaje y 409 como ApiError', async () => {
+    const okResp = firstValueFrom(servicio.registrarEvaluacion(5, 70));
+    const rOk = http.expectOne(`${base}/practicas/5/evaluacion/`);
+    expect(rOk.request.method).toBe('POST');
+    expect(rOk.request.body).toEqual({ porcentaje: 70 });
+    rOk.flush(ok({ id: 1, practica_id: 5, porcentaje: '70.00', resultado: 'aprobada', autor_id: 3, fecha: '2026-06-05T10:00:00Z' }), {
+      status: 201,
+      statusText: 'Created',
+    });
+    expect((await okResp).resultado).toBe('aprobada');
+
+    const failResp = firstValueFrom(servicio.registrarEvaluacion(6, 90));
+    http
+      .expectOne(`${base}/practicas/6/evaluacion/`)
+      .flush(fallo('falta_informe_externo', 'Falta el informe del proyecto de vinculación.'), { status: 409, statusText: 'Conflict' });
+    const err = (await failResp.catch((x) => x)) as ApiError;
+    expect(err.status).toBe(409);
+    expect(err.code).toBe('falta_informe_externo');
+  });
+
   describe('descargarEvidencia', () => {
     const RUTA = '/api/v1/reportes/2/evidencias/5/';
     const URL_OK = 'http://localhost:8000/api/v1/reportes/2/evidencias/5/';

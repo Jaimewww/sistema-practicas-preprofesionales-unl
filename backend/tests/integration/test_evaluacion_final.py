@@ -1,10 +1,10 @@
 """Pruebas de integración HTTP y OpenAPI para C-11 (POST /api/v1/practicas/{id}/evaluacion/).
 
-Monta ``EvaluacionFinalView`` en un ``urlpatterns`` de prueba sin modificar
-``backend/config/urls.py`` (límite explícito del issue #155) y verifica el flujo
-completo con JWT, el envelope universal de #77, la frontera 69,99 % vs 70 %,
+Ejecuta las peticiones contra el ``URLConf`` real (``config.urls``) y verifica el
+flujo completo con JWT, el envelope universal de #77, la frontera 69,99 % vs 70 %,
 los rechazos de rango y campos no autorizados, la falta de informe externo o
-del estudiante validado, el aislamiento de roles/tutores y el esquema OpenAPI.
+comunitario y del informe del estudiante validado, el aislamiento de roles/tutores
+(404 indistinguible entre inexistente y ajena) y el esquema OpenAPI publicado.
 """
 
 import shutil
@@ -15,29 +15,18 @@ from typing import cast
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
-from django.urls import path
+from django.urls import reverse
 from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.actividades.api import EvaluacionFinalView
 from apps.actividades.models import EvaluacionFinal, InformeEstudiante, InformeFinal
 from apps.auditoria.models import HistorialEstado
 from apps.carreras.models import Carrera
 from apps.entidades.models import EntidadReceptora
 from apps.practicas.models import AsignacionTutor, Periodo, Practica
 from apps.usuarios.models import Usuario
-from config import urls as config_urls
 from tests.integration.test_inicio_practica import RespuestaAPI
-
-urlpatterns = [
-    *config_urls.urlpatterns,
-    path(
-        "api/v1/practicas/<int:practica_id>/evaluacion/",
-        EvaluacionFinalView.as_view(),
-        name="practicas-evaluacion",
-    ),
-]
 
 EVALUACION_URL = "/api/v1/practicas/{}/evaluacion/"
 CAMPOS_EVALUACION = {"id", "practica_id", "porcentaje", "resultado", "autor_id", "fecha"}
@@ -67,7 +56,6 @@ def _cliente_con_token(usuario: Usuario) -> APIClient:
     return client
 
 
-@override_settings(ROOT_URLCONF=__name__)
 class EvaluacionFinalApiTests(TestCase):
     carrera: Carrera
     entidad: EntidadReceptora
@@ -374,6 +362,12 @@ class EvaluacionFinalApiTests(TestCase):
         self.assertEqual(resp.status_code, 405)
         self.assertEqual(resp.json()["errors"]["code"], "method_not_allowed")
 
+    def test_ruta_publica_resuelve_en_urlconf_real(self):
+        self.assertEqual(
+            reverse("practicas-evaluacion", kwargs={"practica_id": 42}),
+            "/api/v1/practicas/42/evaluacion/",
+        )
+
     def test_esquema_openapi_documenta_c11(self):
         client = _cliente_con_token(self.tutor)
         resp = cast(RespuestaAPI, client.get("/api/v1/schema/?format=json"))
@@ -385,3 +379,14 @@ class EvaluacionFinalApiTests(TestCase):
         self.assertIn("requestBody", post_op)
         for codigo in ("201", "400", "401", "403", "404", "409"):
             self.assertIn(codigo, post_op["responses"])
+        componentes = schema.get("components", {}).get("schemas", {})
+        self.assertIn("RegistrarEvaluacionFinal", componentes)
+        self.assertIn("EvaluacionFinal", componentes)
+        self.assertEqual(
+            set(componentes["RegistrarEvaluacionFinal"]["properties"]),
+            {"porcentaje"},
+        )
+        self.assertEqual(
+            set(componentes["EvaluacionFinal"]["properties"]),
+            CAMPOS_EVALUACION,
+        )

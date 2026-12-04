@@ -2,6 +2,7 @@ import type { Provider, Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { EvaluacionFinal } from './evaluacion-final';
+import { EvaluacionFinalReal } from './evaluacion-final-real';
 import { NoDisponible } from './no-disponible';
 import { Pendientes } from './pendientes';
 import { PendientesReal } from './pendientes-real';
@@ -103,11 +104,13 @@ export function rutasTutorAcademico(useMock: boolean): Routes {
         },
         {
           path: 'evaluacion',
-          component: pantalla(useMock, EvaluacionFinal, NoDisponible),
+          component: pantalla(useMock, EvaluacionFinal, EvaluacionFinalReal),
           title: 'Evaluación final · Prácticas UNL',
           data: {
             titulo: 'Evaluación final',
-            migas: [INICIO, TUTORADOS, PRACTICA, { texto: 'Evaluación final' }],
+            migas: useMock
+              ? [INICIO, TUTORADOS, PRACTICA, { texto: 'Evaluación final' }]
+              : [PENDIENTES, { texto: 'Evaluación final' }],
           },
         },
       ],
