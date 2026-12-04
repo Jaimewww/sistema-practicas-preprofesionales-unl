@@ -58,10 +58,10 @@ Todo error de la API DRF (`/api/v1/`, [ADR 0012](adr/0012-contrato-universal-de-
 | `409` | `practica_no_admite_plan` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/`, `/api/v1/planes/<id>/aprobar/` o `…/devolver/` con la práctica fuera de «asignada» y «en curso» (suspendida, en revisión final, cerrada o cancelada), §5.4 |
 | `409` | `plan_no_reenviable` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/` con la última versión «en revisión» o «aprobado»: solo se reenvía tras una devolución, §5.4 |
 | `409` | `plan_no_en_revision` | `Solicitud inválida.` | `POST /api/v1/planes/<id>/aprobar/` o `…/devolver/` sobre un plan que ya se decidió («aprobado» o «devuelto»), §5.4 |
-| `409` | `practica_no_en_revision_final` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/informe-final/` o vista `EvaluacionFinalView` (`POST /api/v1/practicas/<id>/evaluacion/`, pendiente de registro global en `config/urls.py`) cuando la práctica no está «en revisión final», §5.5 |
+| `409` | `practica_no_en_revision_final` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/informe-final/` o `POST /api/v1/practicas/<id>/evaluacion/` cuando la práctica no está «en revisión final», §5.5 |
 | `409` | `falta_informe_externo` | `Solicitud inválida.` | Vista `EvaluacionFinalView` (§5.5) cuando falta el informe externo del tutor de entidad (laboral) o el informe del proyecto de vinculación (comunitaria, P-01) |
 | `409` | `falta_informe_estudiante` | `Solicitud inválida.` | Vista `EvaluacionFinalView` (§5.5) cuando falta el informe final del estudiante validado (`InformeEstudiante`) |
-| `409` | `evaluacion_ya_registrada` | `Solicitud inválida.` | Vista `EvaluacionFinalView` (§5.5) sobre una práctica que ya tiene evaluación final |
+| `409` | `evaluacion_ya_registrada` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/evaluacion/` (§5.5) sobre una práctica que ya tiene evaluación final |
 | `422` | `dato_invalido` | `Solicitud inválida.` | Solo en las rutas del prototipo: JSON válido que viola una regla de negocio (evidencia > 5 MB o no PDF, RNF-05; devolución sin observación). En la API DRF la ayudantía > 10 h (RF-15, Art. 341) es `400` por campo |
 | `500` | `error_interno` | `Error interno del servidor.` | Error no previsto; sin detalles internos |
 
@@ -271,7 +271,7 @@ Orden de comprobación; la primera que falla responde y un rechazo no escribe na
 
 ### 5.5 Evaluación final de la práctica (C-11, RF-17, HU-11)
 
-- **Estado de integración**: el contrato de negocio y HTTP ya está implementado en la vista `EvaluacionFinalView` (`apps/actividades/api.py`), los DTOs (`apps/actividades/serializers.py`) y el servicio `registrar_evaluacion_final` (`apps/actividades/services.py`), con cobertura de pruebas montando la ruta en test. **`POST /api/v1/practicas/<id>/evaluacion/` todavía no está registrada en el URLConf real ni aparece en el OpenAPI público.** El registro y su verificación quedan en #181.
+- **Ruta real**: `POST /api/v1/practicas/<id>/evaluacion/` está registrada en `backend/config/urls.py` y figura en el esquema `/api/v1/schema/` desde #196 (#181). Es solo escritura y requiere JWT de un tutor académico con asignación activa. Angular real la consume en «Evaluación final», desde «Pendientes de revisión». `tests/integration/test_evaluacion_final.py` verifica la ruta y el DTO con el URLConf real.
 - **Campos autorizados de entrada (`RegistrarEvaluacionFinalSerializer`)**: exactamente `{"porcentaje": <decimal 0..100, máx. 2 decimales>}`. Cualquier otro campo (`resultado`, `autor`, `autor_id`, `fecha`, `practica_id`, etc.) responde `400` y nunca se ignora.
 - **DTO de salida (`EvaluacionFinalSerializer`, `201`)**: `{id, practica_id, porcentaje, resultado, autor_id, fecha}`. El servidor calcula `resultado` según el Art. 339 (`aprobada` desde `70.00 %` y `no_aprobada` por debajo; `69.99 %` es `no_aprobada`) y fija `autor_id` y `fecha`.
 - **Precondiciones**: la práctica debe estar «en revisión final», tener la última versión del informe final del estudiante (`InformeEstudiante`) en estado `validado` y contar con el informe externo correspondiente (`InformeFinal` del tutor de entidad en laborales, o informe del proyecto de vinculación en comunitarias según HU-11 #3 y `spec.md:610`). Mientras no exista persistencia para el informe del proyecto de vinculación (P-01 abierta), una práctica comunitaria sin ese requisito se rechaza con `409 falta_informe_externo` sin crear evaluación. Registrar la evaluación **no** cambia `Practica.estado` ni escribe `HistorialEstado` (el cierre es RF-09).
@@ -364,11 +364,17 @@ Especificación y decisiones: [specs/002-api-alertas-cierre](../specs/002-api-al
 
 ## 9. Historial y legalización implementados (Doménica, #62)
 
-El director de carrera obtiene su historial de solo lectura y la Secretaría legaliza los anexos de cierre. Los dos endpoints reutilizan la fachada, los DTO y el estado firmado de las pantallas; D1/D2 y S1/S2 usan los mismos casos de uso, sin llamadas HTTP internas. Ninguno de los dos amplía el acceso del director ni de la Secretaría a las rutas anteriores (§1, RF-11).
+En el prototipo, el director de carrera consulta el historial y la Secretaría legaliza los anexos de cierre. Los dos endpoints del prototipo reutilizan la fachada, los DTO y el estado firmado de las pantallas; D1/D2 y S1/S2 usan los mismos casos de uso, sin llamadas HTTP internas. Ninguno de los dos amplía el acceso del director ni de la Secretaría a las rutas anteriores (§1, RF-11).
 
 ### 9.1 Historial de la práctica (RF-10, HU-09)
 
-**API real:** #175 incorporó la vista de historial persistido. `GET /api/v1/practicas/<id>/historial/` todavía no está registrada en el URLConf real ni aparece en el OpenAPI público; la integración se sigue en #182. El ejemplo siguiente corresponde al prototipo y no consulta ese historial persistido.
+**API real:** `GET /api/v1/practicas/<id>/historial/` consulta el historial persistido. #175 implementó la vista; #197 la registró en `backend/config/urls.py` y verificó el contrato en `/api/v1/schema/`. En Angular real, Dirección abre **Cierres de mi carrera**, elige una práctica de la API y consulta su historial. Coordinación tiene acceso por HTTP; su pantalla aún no consume la ruta real.
+
+- **Acceso:** JWT de una cuenta activa, rol `coordinador` o `director` y práctica dentro de su alcance. No acepta `X-Rol` ni otorga acceso a Secretaría.
+- **`200 OK`:** `data` es una lista de eventos persistidos en orden de registro (`pk`), o `[]` si la práctica visible no tiene eventos. Cada evento incluye `estado_anterior` (nulo en el inicial), `estado_anterior_display` (vacío en el inicial), `estado_nuevo`, `estado_nuevo_display`, `autor` (nombre guardado), `fecha` (ISO 8601) y `motivo`.
+- **Errores:** `401 no_autenticado` sin una cuenta autenticada y activa; `403 permiso_denegado` para otro rol; `404 no_encontrado` con respuesta idéntica para práctica ajena e inexistente; `405` para métodos de escritura. La consulta no modifica datos.
+
+**Prototipo:** el ejemplo siguiente no consulta el historial persistido.
 
 ```bash
 curl -H 'X-Rol: director' http://127.0.0.1:8000/prototipo/api/v1/practicas/8/historial/
