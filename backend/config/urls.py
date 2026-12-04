@@ -8,6 +8,7 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from apps.actividades.api import (
     AprobarPlanView,
     DevolverPlanView,
+    EvaluacionFinalView,
     PlanPracticaView,
 )
 from apps.alertas.api import AlertasView
@@ -122,6 +123,11 @@ urlpatterns = [
         "api/v1/practicas/<int:practica_id>/informe-final/",
         InformeFinalEstudianteView.as_view(),
         name="practicas-informe-final",
+    ),
+    path(
+        "api/v1/practicas/<int:practica_id>/evaluacion/",
+        EvaluacionFinalView.as_view(),
+        name="practicas-evaluacion",
     ),
     # Decisión del tutor académico sobre el informe del estudiante: reutiliza C-04
     # con la clave `informe-<id>` que la cola de pendientes publica.

@@ -65,4 +65,12 @@ describe('PendientesReal', () => {
     expect(enlaces[0].getAttribute('href')).toBe('/tutor-academico/revisar/informe?r=informe-4&p=2');
     expect(enlaces[1].getAttribute('href')).toBe('/tutor-academico/revisar/reporte?r=9');
   });
+
+  it('ofrece acceso directo a Evaluación final desde el flujo real', () => {
+    const f = montar(() => of([]));
+    f.detectChanges();
+    const enlace = f.nativeElement.querySelector('a[href="/tutor-academico/evaluacion"]') as HTMLAnchorElement | null;
+    expect(enlace).not.toBeNull();
+    expect(enlace?.textContent).toContain('Evaluación final');
+  });
 });

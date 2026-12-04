@@ -2,6 +2,7 @@
 import { Route } from '@angular/router';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import { TutorAcademicoMock } from './tutor-academico.mock';
+import { EvaluacionFinalReal } from './evaluacion-final-real';
 import { NoDisponible } from './no-disponible';
 import { PendientesReal } from './pendientes-real';
 import { RevisarInformeReal } from './revisar-informe-real';
@@ -52,8 +53,19 @@ describe('Rutas del tutor académico en modo real', () => {
   const hojasReal = aplanar(real).filter((r) => r.component);
   const hojasDemo = aplanar(demo).filter((r) => r.component);
 
-  it('conserva paths, títulos y data de las rutas demo', () => {
-    expect(hojasReal.map((r) => [r.path, r.title, r.data])).toEqual(hojasDemo.map((r) => [r.path, r.title, r.data]));
+  it('conserva paths, títulos y data base de las rutas demo, ajustando las migas reales de evaluación', () => {
+    const sinMigasEval = (lista: Route[]) =>
+      lista.map((r) => [r.path, r.title, r.path === 'evaluacion' ? { ...r.data, migas: undefined } : r.data]);
+    expect(sinMigasEval(hojasReal)).toEqual(sinMigasEval(hojasDemo));
+
+    const migasEvalReal = hojasReal.find((r) => r.path === 'evaluacion')?.data?.['migas'] as Array<{
+      texto: string;
+      enlace?: string;
+    }>;
+    expect(migasEvalReal).toEqual([
+      { texto: 'Pendientes de revisión', enlace: '/tutor-academico/pendientes' },
+      { texto: 'Evaluación final' },
+    ]);
   });
 
   it('el modo demo sigue proveyendo el mock', () => {
@@ -74,7 +86,8 @@ describe('Rutas del tutor académico en modo real', () => {
     expect(por('pendientes')).toBe(PendientesReal);
     expect(por('revisar/reporte')).toBe(RevisarReporteReal);
     expect(por('revisar/informe')).toBe(RevisarInformeReal);
-    for (const p of ['', 'tutorados', 'practica', 'evaluacion', 'revisar/plan']) expect(por(p), p).toBe(NoDisponible);
+    expect(por('evaluacion')).toBe(EvaluacionFinalReal);
+    for (const p of ['', 'tutorados', 'practica', 'revisar/plan']) expect(por(p), p).toBe(NoDisponible);
     expect(hojasReal.find((r) => r.path === '')?.data?.['foto']).toBe(true);
   });
 });
