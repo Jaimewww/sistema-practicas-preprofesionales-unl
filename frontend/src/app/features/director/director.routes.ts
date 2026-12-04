@@ -4,6 +4,7 @@ import { environment } from '../../../environments/environment';
 import { CierreHistorial } from './cierre-historial';
 import { CierreHistorialReal } from './cierre-historial-real';
 import { CierreLayout } from './cierre-layout';
+import { CierreLayoutReal } from './cierre-layout-real';
 import { CierreResumen } from './cierre-resumen';
 import { Cierres } from './cierres';
 import { DirectorHistorialHttp } from './director-historial.http';
@@ -41,7 +42,7 @@ export function rutasDirector(useMock: boolean): Routes {
         },
         {
           path: 'cierre',
-          component: CierreLayout,
+          component: pantalla(useMock, CierreLayout, CierreLayoutReal),
           children: [
             {
               path: '',
