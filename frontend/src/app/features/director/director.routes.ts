@@ -1,5 +1,4 @@
-import { Provider, Type } from '@angular/core';
-import { Routes } from '@angular/router';
+import type { Route, Routes } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { CierreHistorial } from './cierre-historial';
 import { CierreHistorialReal } from './cierre-historial-real';
@@ -14,15 +13,35 @@ import { TableroDirector } from './tablero-director';
 
 const INICIO = { texto: 'Inicio', enlace: '/director' };
 const CIERRES = { texto: 'Cierres de mi carrera', enlace: '/director/cierres' };
-const pantalla = (useMock: boolean, demo: Type<unknown>, real: Type<unknown>): Type<unknown> =>
-  useMock ? demo : real;
+function historialReal(path: string): Route {
+  return {
+    path,
+    pathMatch: 'full',
+    component: CierreHistorialReal,
+    providers: [DirectorHistorialHttp],
+    title: 'Historial de prácticas · Prácticas UNL',
+    data: { titulo: 'Historial de prácticas', migas: [INICIO, { texto: 'Historial' }] },
+  };
+}
 
-/**
- * Rutas de Dirección. El demo conserva todos sus componentes; solo el historial
- * tiene variante real y recibe `DirectorHistorialHttp` cuando `useMock=false`.
- */
+/** Dirección real consulta el historial; el tablero y el resumen del demo no son fuentes reales. */
 export function rutasDirector(useMock: boolean): Routes {
-  const historialReal: Provider[] = useMock ? [] : [DirectorHistorialHttp];
+  if (!useMock) {
+    return [
+      {
+        path: '',
+        children: [
+          { path: '', pathMatch: 'full', redirectTo: 'cierres' },
+          { path: 'cierres', component: CierreLayoutReal, children: [historialReal('')] },
+          {
+            path: 'cierre',
+            component: CierreLayoutReal,
+            children: [historialReal(''), historialReal('historial')],
+          },
+        ],
+      },
+    ];
+  }
   return [
     {
       path: '',
@@ -42,7 +61,7 @@ export function rutasDirector(useMock: boolean): Routes {
         },
         {
           path: 'cierre',
-          component: pantalla(useMock, CierreLayout, CierreLayoutReal),
+          component: CierreLayout,
           children: [
             {
               path: '',
@@ -52,8 +71,7 @@ export function rutasDirector(useMock: boolean): Routes {
             },
             {
               path: 'historial',
-              component: pantalla(useMock, CierreHistorial, CierreHistorialReal),
-              providers: historialReal,
+              component: CierreHistorial,
               title: 'Historial del cierre · Prácticas UNL',
               data: { titulo: 'Historial del cierre', migas: [INICIO, CIERRES, { texto: 'Historial' }] },
             },

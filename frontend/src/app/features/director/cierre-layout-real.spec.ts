@@ -51,12 +51,12 @@ describe('CierreLayoutReal', () => {
     expect(vista.querySelector('select')).not.toBeNull();
   });
 
-  it('con ?p=5 muestra las pestañas con el ID real y el router-outlet', () => {
+  it('con ?p=5 abre el contenido real y permite volver al selector', () => {
     crear('5');
     const vista = fixture.nativeElement as HTMLElement;
 
-    expect(textoDe(vista)).toContain('Resumen del cierre');
-    expect(textoDe(vista)).toContain('Historial');
+    expect(textoDe(vista)).not.toContain('Resumen del cierre');
+    expect(textoDe(vista)).toContain('Elegir otra práctica');
     expect(vista.querySelector('router-outlet')).not.toBeNull();
   });
 
