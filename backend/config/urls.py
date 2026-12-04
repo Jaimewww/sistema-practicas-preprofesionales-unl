@@ -11,6 +11,7 @@ from apps.actividades.api import (
     EvaluacionFinalView,
     PlanPracticaView,
 )
+from apps.auditoria.api import HistorialPracticaView
 from apps.alertas.api import AlertasView
 from apps.carreras.api import ConfiguracionCarreraView
 from apps.practicas.api import (
@@ -200,6 +201,13 @@ urlpatterns = [
         "api/v1/reportes/<int:reporte_id>/confirmacion/",
         ConfirmarReporteEntidadView.as_view(),
         name="api-v1-reporte-confirmacion",
+    ),
+    # Historial persistido de la práctica (RF-10, #182): solo coordinador y
+    # director dentro de su alcance, estrictamente de solo lectura.
+    path(
+        "api/v1/practicas/<int:practica_id>/historial/",
+        HistorialPracticaView.as_view(),
+        name="practicas-historial",
     ),
     # JSON del demo (X-Rol, no autentica): fuera de /api/v1/ para que ninguna ruta
     # de la API real comparta prefijo con un mecanismo sin identidad (#79, ADR 0011).

@@ -14,12 +14,12 @@ from apps.prototipo import facade
 
 PAYLOAD = {"semana": 1, "horas_reportadas": 8}
 RUTAS_DEL_DEMO = (
-    "practicas/1/historial/",
     "pendientes/reporte-1-8/",
     "practicas/7/cierre/",
     "anexos/802/legalizacion/",
 )
 RUTAS_DE_NEGOCIO = (
+    ("get", "/api/v1/practicas/1/historial/"),
     ("get", "/api/v1/practicas/"),
     ("get", "/api/v1/practicas/1/"),
     ("post", "/api/v1/practicas/1/reportes/"),

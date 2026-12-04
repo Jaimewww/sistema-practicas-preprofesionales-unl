@@ -1,17 +1,13 @@
 # pyright: reportMissingImports=false, reportAttributeAccessIssue=false
-"""API real del historial de una práctica (#156, RF-10).
+"""API real del historial de una práctica (#156/#182, RF-10).
 
-La ruta vive temporalmente en este módulo para probar el contrato HTTP sin tocar
-``config/urls.py``: Jaime hará el registro global al entregar la implementación.
+Todas las peticiones usan el ``ROOT_URLCONF`` de producción, sin rutas de prueba.
 """
 
 import yaml
 from django.test import TestCase, override_settings
-from django.urls import path
 from django.utils.dateparse import parse_datetime
-from drf_spectacular.views import SpectacularAPIView
 
-from apps.auditoria.api import HistorialPracticaView
 from apps.auditoria.models import HistorialEstado
 from apps.practicas.models import Practica
 from apps.usuarios.models import Usuario
@@ -29,17 +25,6 @@ CAMPOS = {
     "motivo",
 }
 
-urlpatterns = [
-    path(
-        "api/v1/practicas/<int:practica_id>/historial/",
-        HistorialPracticaView.as_view(),
-        name="historial-practica",
-    ),
-    path("api/v1/schema/", SpectacularAPIView.as_view(), name="api-v1-spectacular"),
-]
-
-
-@override_settings(ROOT_URLCONF=__name__)
 class HistorialPracticaApiTests(HorasAcumuladasFixturesMixin, TestCase):
     """El historial real es visible, ordenado y estrictamente de solo lectura."""
 
