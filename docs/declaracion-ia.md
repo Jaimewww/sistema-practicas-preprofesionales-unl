@@ -92,6 +92,8 @@ Registro de integración, issue #184: Pi implementó y probó la lectura de la c
 
 Registro de integración, issue #185: Pi contrastó el código y el OpenAPI de `develop` con la documentación, actualizó las matrices de API y trazabilidad y delimitó las brechas de RF-12 y RF-13. El corte es solo documental. La revisión humana del cambio queda pendiente; este registro no atribuye una firma nueva.
 
+En el siguiente corte de #185, Pi contrastó RF-17 con la ruta, el esquema y la pantalla llegados por #196 y actualizó las tres referencias documentales. No modificó código de aplicación ni atribuye una revisión humana nueva.
+
 **Firma**: Jaime Landázuri
 
 ---
