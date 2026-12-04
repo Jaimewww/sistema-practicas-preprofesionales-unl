@@ -2,7 +2,7 @@ import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, type Subscription, throwError } from 'rxjs';
+import { catchError, finalize, forkJoin, of, type Subscription, take, throwError } from 'rxjs';
 import { ApiError } from '../../core/api/envelope';
 import { formatoFecha } from '../../core/demo';
 import { estadoDeError, mensajeDeError } from '../../core/errores';
@@ -209,10 +209,10 @@ function parsearPorcentaje(crudo: string | null | undefined): PorcentajeParseado
                 <button
                   type="button"
                   class="boton"
-                  [disabled]="p.estado !== 'en_revision_final' || !!registrada() || guardando()"
+                  [disabled]="p.estado !== 'en_revision_final' || !!registrada() || guardando(p.id)"
                   (click)="guardar(p.id, p.estado)"
                 >
-                  {{ guardando() ? 'Guardando…' : 'Guardar evaluación' }}
+                  {{ guardando(p.id) ? 'Guardando…' : 'Guardar evaluación' }}
                 </button>
                 <a class="boton-secundario" [routerLink]="rutaEvaluacion">Otras prácticas</a>
               </div>
@@ -272,23 +272,20 @@ export class EvaluacionFinalReal {
     return p.valido && p.numero >= MINIMO_APROBACION;
   });
   protected readonly errores = signal<string[]>([]);
-  protected readonly guardando = signal(false);
+  private readonly guardadosPendientes = signal<ReadonlySet<number>>(new Set());
   protected readonly registrada = signal<EvaluacionFinalDto | null>(null);
 
   private seleccion = 0;
   private cargaSub?: Subscription;
-  private envioSub?: Subscription;
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const token = ++this.seleccion;
       this.cargaSub?.unsubscribe();
-      this.envioSub?.unsubscribe();
 
       const raw = params.get('p');
       this.errores.set([]);
       this.registrada.set(null);
-      this.guardando.set(false);
       this.control.enable({ emitEvent: false });
       this.control.setValue('70.00');
 
@@ -352,7 +349,12 @@ export class EvaluacionFinalReal {
       });
   }
 
+  protected guardando(practicaId: number): boolean {
+    return this.guardadosPendientes().has(practicaId);
+  }
+
   protected guardar(practicaId: number, estadoPractica: string): void {
+    if (this.guardando(practicaId)) return;
     if (estadoPractica !== 'en_revision_final') {
       this.errores.set(['Solo se puede registrar la evaluación final cuando la práctica está en revisión final.']);
       return;
@@ -363,22 +365,30 @@ export class EvaluacionFinalReal {
       return;
     }
     const token = this.seleccion;
-    this.envioSub?.unsubscribe();
     this.errores.set([]);
-    this.guardando.set(true);
-    this.envioSub = this.api
+    this.guardadosPendientes.update((ids) => new Set(ids).add(practicaId));
+    // The POST outlives the view; only the initiating selection may display its result.
+    this.api
       .registrarEvaluacion(practicaId, parsed.texto)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        take(1),
+        finalize(() => {
+          if (this.destroyRef.destroyed) return;
+          this.guardadosPendientes.update((ids) => {
+            const restantes = new Set(ids);
+            restantes.delete(practicaId);
+            return restantes;
+          });
+        }),
+      )
       .subscribe({
         next: (r) => {
-          if (token !== this.seleccion) return;
-          this.guardando.set(false);
+          if (this.destroyRef.destroyed || token !== this.seleccion) return;
           this.registrada.set(r);
           this.control.disable({ emitEvent: false });
         },
         error: (e: unknown) => {
-          if (token !== this.seleccion) return;
-          this.guardando.set(false);
+          if (this.destroyRef.destroyed || token !== this.seleccion) return;
           if (e instanceof ApiError) {
             const campos = Object.values(e.campos).flat();
             this.errores.set(campos.length ? campos : [e.detail || mensajeDeError(e)]);

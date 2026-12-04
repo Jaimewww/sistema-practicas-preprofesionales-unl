@@ -250,13 +250,14 @@ describe('EvaluacionFinalReal', () => {
     expect(el.textContent).not.toContain('Evaluación final · Práctica n.º 5');
   });
 
-  it('A→B con POST de A llegando después de abrir B: no contamina B ni deshabilita su control', () => {
+  it('mantiene el POST de A sin bloquear el guardado de B ni mezclar sus resultados', () => {
     const postA$ = new Subject<EvaluacionFinalDto>();
-    const { fixture, el, query$ } = montar(
+    const postB$ = new Subject<EvaluacionFinalDto>();
+    const { fixture, api, el, query$ } = montar(
       { p: '5' },
       {
         practica: vi.fn((id: number) => of(id === 5 ? PRACTICA_LISTA : PRACTICA_B)),
-        registrarEvaluacion: vi.fn(() => postA$.asObservable()),
+        registrarEvaluacion: vi.fn((id: number) => (id === 5 ? postA$ : postB$).asObservable()),
       },
     );
 
@@ -268,6 +269,15 @@ describe('EvaluacionFinalReal', () => {
     query$.next(convertToParamMap({ p: '8' }));
     fixture.detectChanges();
     expect(el.textContent).toContain('Evaluación final · Práctica n.º 8');
+
+    expect(postA$.observed).toBe(true);
+    const guardarB = el.querySelector('button.boton') as HTMLButtonElement;
+    expect(guardarB.disabled).toBe(false);
+    expect(guardarB.textContent).toContain('Guardar evaluación');
+    guardarB.click();
+    fixture.detectChanges();
+    expect(api.registrarEvaluacion).toHaveBeenCalledWith(8, '70.00');
+    expect(postA$.observed && postB$.observed).toBe(true);
 
     // Llega la respuesta 201 del POST de A
     postA$.next({
@@ -286,7 +296,25 @@ describe('EvaluacionFinalReal', () => {
     expect(el.textContent).toContain('Evaluación final · Práctica n.º 8');
     expect(el.textContent).not.toContain('Evaluación final registrada');
     expect(inputB.disabled).toBe(false);
+    expect(botonB.disabled).toBe(true);
+    expect(botonB.textContent).toContain('Guardando');
+    postB$.complete();
+    fixture.detectChanges();
     expect(botonB.disabled).toBe(false);
+  });
+
+  it('deja que el guardado termine al salir de la pantalla', () => {
+    const post$ = new Subject<EvaluacionFinalDto>();
+    const { fixture, el } = montar(
+      { p: '5' },
+      { registrarEvaluacion: vi.fn(() => post$.asObservable()) },
+    );
+
+    (el.querySelector('button.boton') as HTMLButtonElement).click();
+    fixture.destroy();
+    expect(post$.observed).toBe(true);
+    expect(() => post$.error(new ApiError(409, 'falta_informe_externo', 'Falta informe.'))).not.toThrow();
+    expect(post$.observed).toBe(false);
   });
 
   it('trata 404 de informe-final como sin presentar sin romper la pantalla', () => {
