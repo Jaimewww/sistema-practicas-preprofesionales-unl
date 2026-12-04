@@ -364,11 +364,17 @@ Especificación y decisiones: [specs/002-api-alertas-cierre](../specs/002-api-al
 
 ## 9. Historial y legalización implementados (Doménica, #62)
 
-El director de carrera obtiene su historial de solo lectura y la Secretaría legaliza los anexos de cierre. Los dos endpoints reutilizan la fachada, los DTO y el estado firmado de las pantallas; D1/D2 y S1/S2 usan los mismos casos de uso, sin llamadas HTTP internas. Ninguno de los dos amplía el acceso del director ni de la Secretaría a las rutas anteriores (§1, RF-11).
+En el prototipo, el director de carrera consulta el historial y la Secretaría legaliza los anexos de cierre. Los dos endpoints del prototipo reutilizan la fachada, los DTO y el estado firmado de las pantallas; D1/D2 y S1/S2 usan los mismos casos de uso, sin llamadas HTTP internas. Ninguno de los dos amplía el acceso del director ni de la Secretaría a las rutas anteriores (§1, RF-11).
 
 ### 9.1 Historial de la práctica (RF-10, HU-09)
 
-**API real:** #175 incorporó la vista de historial persistido. `GET /api/v1/practicas/<id>/historial/` todavía no está registrada en el URLConf real ni aparece en el OpenAPI público; la integración se sigue en #182. El ejemplo siguiente corresponde al prototipo y no consulta ese historial persistido.
+**API real:** `GET /api/v1/practicas/<id>/historial/` consulta el historial persistido. #175 implementó la vista; #197 la registró en `backend/config/urls.py` y verificó el contrato en `/api/v1/schema/`. En Angular real, Dirección abre **Cierres de mi carrera**, elige una práctica de la API y consulta su historial. Coordinación tiene acceso por HTTP; su pantalla aún no consume la ruta real.
+
+- **Acceso:** JWT de una cuenta activa, rol `coordinador` o `director` y práctica dentro de su alcance. No acepta `X-Rol` ni otorga acceso a Secretaría.
+- **`200 OK`:** `data` es una lista de eventos persistidos en orden de registro (`pk`), o `[]` si la práctica visible no tiene eventos. Cada evento incluye `estado_anterior` (nulo en el inicial), `estado_anterior_display` (vacío en el inicial), `estado_nuevo`, `estado_nuevo_display`, `autor` (nombre guardado), `fecha` (ISO 8601) y `motivo`.
+- **Errores:** `401 no_autenticado` sin una cuenta autenticada y activa; `403 permiso_denegado` para otro rol; `404 no_encontrado` con respuesta idéntica para práctica ajena e inexistente; `405` para métodos de escritura. La consulta no modifica datos.
+
+**Prototipo:** el ejemplo siguiente no consulta el historial persistido.
 
 ```bash
 curl -H 'X-Rol: director' http://127.0.0.1:8000/prototipo/api/v1/practicas/8/historial/

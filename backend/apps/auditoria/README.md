@@ -40,9 +40,9 @@ T017 y PostgreSQL no se ejecutó.
 ## Consulta del API real (#156)
 
 `HistorialPracticaView` expone `GET /api/v1/practicas/{practica_id}/historial/`
-para la vista posterior de Dirección. La ruta global se registra aparte con Jaime;
-`tests/integration/test_historial_api.py` usa una ruta de prueba en su propio módulo
-para no modificar `config/urls.py`.
+para Coordinación y Dirección. #197 registró la ruta en `backend/config/urls.py`,
+conectó la pantalla real de Dirección y actualizó `tests/integration/test_historial_api.py`
+para probar contra el URLConf real.
 
 La vista exige JWT y una cuenta guardada y activa. Además, RF-10/C-07 solo
 admiten los roles `coordinador` y `director`: cualquier otro rol recibe 403
