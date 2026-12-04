@@ -1,6 +1,6 @@
 # Matriz Front–API
 
-Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (`33953bf`). La disponibilidad de la API no implica que la pantalla Angular ya la consuma.
+Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (`9c759b2`). La disponibilidad de la API no implica que la pantalla Angular ya la consuma.
 
 **Estado de API:** **D** publicada en `develop` · **SIN REGISTRO**: vista real sin URL pública · **FALTA**: operación real no expuesta. Las rutas bajo `/prototipo/api/v1/` no cuentan como API real.
 
@@ -52,8 +52,8 @@ Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (
 
 ## Integración Angular en modo real
 
-- **Estudiante:** plan e informe final ya usan la API. #188 aporta el adaptador de reportes; sus pantallas y el consumo de la ficha ampliada siguen en #191 y #192, no cuentan como mergeados.
-- **Tutor académico:** la cola y la revisión de reportes e informes finales del estudiante están conectadas a la API (#180).
+- **Estudiante:** plan e informe final ya usan la API. Los reportes semanales tienen listado, horas, alta, detalle, descarga y reenvío reales (#188, #191). Mis prácticas, la cabecera con la ficha ampliada y el Resumen ya están conectados (#192). El Tablero no está disponible en modo real, y el contrato aún no ofrece semana actual ni rezago.
+- **Tutor académico:** la cola y la revisión de reportes e informes finales del estudiante están conectadas a la API (#180). La decisión sobre el plan tiene API, pero su pantalla de revisión aún no está conectada en modo real.
 - **Tutor de entidad:** practicantes, pendientes y confirmación están conectados (#190). Informe externo e incumplimiento se muestran como no disponibles en modo real.
 - **Coordinación:** las pantallas de configuración y cambios de estado todavía usan el proveedor del demo.
 

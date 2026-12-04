@@ -1,6 +1,6 @@
 # Matriz de trazabilidad: RF → HU → código → prueba
 
-**Fuente de requisitos**: [spec.md](../specs/001-seguimiento-practicas/spec.md) §7 | **Base de la revisión #185**: `develop` en `33953bf` | **Matriz original**: #85
+**Fuente de requisitos**: [spec.md](../specs/001-seguimiento-practicas/spec.md) §7 | **Base de la revisión #185**: `develop` en `9c759b2` | **Matriz original**: #85
 
 Esta matriz liga cada requisito funcional con su historia de usuario, el endpoint o código que lo cumple y la prueba que lo verifica. Es una **fotografía del estado real**, no del plan.
 
@@ -21,10 +21,10 @@ Las dependencias de producción #76 a #80 están mergeadas (#98, #100, #101, #10
 | RF | HU | Endpoint / código | Prueba | Estado | Brecha |
 | --- | --- | --- | --- | --- | --- |
 | RF-01 | HU-01 | `GET/POST /api/v1/practicas/<id>/plan/` (`PlanPracticaView`, `apps/actividades/api.py`), persistencia versionada en `PlanActividades`. | `tests/integration/test_plan_api.py`; `tests/integration/test_plan_actividades.py` | implementado | El estudiante consulta y envía el plan desde Angular real. La decisión del tutor está expuesta por HTTP (RF-03). |
-| RF-02 | HU-02 | `POST /api/v1/practicas/<id>/reportes/` (`ReportePracticaView.post`, `apps/reportes/api.py`), con semana única por práctica. | `tests/integration/test_reportes_flujo.py`; `tests/integration/test_evidencias_reporte.py` | implementado | La API persiste semana y horas y admite actividades y PDF por multipart (#172–#174). La pantalla real conectada a multipart sigue en #191. |
-| RF-03 | HU-01, HU-03 | `POST /api/v1/planes/<id>/aprobar/`, `/devolver/`; `POST /api/v1/reportes/<id>/validar/`, `/devolver/`; `GET /api/v1/reportes/<id>/` para la lectura de la devolución. | `tests/integration/test_plan_api.py`; `tests/integration/test_validacion_reportes.py`; `tests/integration/test_reporte_detalle.py` | parcial | La decisión sobre el plan y los reportes está publicada. El tutor académico ya revisa reportes en modo real (#180); la lectura de la devolución y el reenvío del estudiante tienen API, con su pantalla en #191. |
+| RF-02 | HU-02 | `POST /api/v1/practicas/<id>/reportes/` (`ReportePracticaView.post`, `apps/reportes/api.py`), con semana única por práctica. | `tests/integration/test_reportes_flujo.py`; `tests/integration/test_evidencias_reporte.py` | implementado | La API persiste semana y horas y admite actividades y PDF por multipart (#172–#174). El formulario real del estudiante envía el reporte con actividades y PDF por multipart (#191). |
+| RF-03 | HU-01, HU-03 | `POST /api/v1/planes/<id>/aprobar/`, `/devolver/`; `POST /api/v1/reportes/<id>/validar/`, `/devolver/`; `GET /api/v1/reportes/<id>/` para la lectura de la devolución. | `tests/integration/test_plan_api.py`; `tests/integration/test_validacion_reportes.py`; `tests/integration/test_reporte_detalle.py` | parcial | El tutor académico valida y devuelve reportes en Angular real (#180); el estudiante lee la observación y reenvía desde su pantalla (#191). La decisión sobre el plan está publicada por HTTP, pero su pantalla de revisión sigue sin conectar en modo real. |
 | RF-04 | HU-03 | Autor y fecha en `Validacion` (`backend/apps/actividades/models.py:123` autor, `:126` fecha automática) y en `HistorialEstado` (`backend/apps/auditoria/models.py:52` autor, `:55` fecha); legalización de anexos del demo: `api.py:89`; `facade.py:189` | `tests/integration/test_plan_actividades.py::ValidacionModeloTests::test_guarda_autor_y_fecha_y_aprueba_sin_observacion`; `tests_api_historial_legalizacion.py::HistorialLegalizacionTests::test_secretary_legalizes_with_the_fixed_author_and_repeating_is_409` | implementado | En producción el autor es el usuario autenticado que valida; la legalización de anexos sigue en el demo, con la persona sintética de la Secretaría. |
-| RF-05 | HU-04 | `GET /api/v1/practicas/<id>/horas/` (`HorasPracticaView`), con horas validadas, en revisión, requeridas y faltantes. | `tests/integration/test_horas_acumuladas.py` | parcial | El cálculo está publicado y usa reportes persistidos; el consumo en la pantalla de reportes del estudiante sigue en #191. |
+| RF-05 | HU-04 | `GET /api/v1/practicas/<id>/horas/` (`HorasPracticaView`), con horas validadas, en revisión, requeridas y faltantes. | `tests/integration/test_horas_acumuladas.py` | implementado | La API calcula sobre reportes persistidos y compara con las horas requeridas. Angular real muestra el resultado en Reportes semanales (#191) y en Resumen (#192). |
 | RF-06 | HU-05 | `GET /api/v1/practicas/` con un coordinador autenticado → `apps/practicas/api.py:35`; pantalla C1: `views_coordinador.py:27` | `tests_coordinador.py::CoordinadorTests::test_filters_and_career_isolation`; `tests/integration/test_reportes_flujo.py::AlcanceDeFilasTests::test_el_coordinador_ve_su_carrera_y_no_la_ajena`; `tests_coordinador.py::CoordinadorTests::test_ten_dashboard_loads_below_two_seconds` | prototipo | La medición de RNF-04 usa el catálogo sintético de 150 prácticas, no datos reales. |
 | RF-07 | HU-06, HU-12 | Motor, comando y registros de alertas (`apps/alertas/`); lectura pública `GET /api/v1/alertas/`. | `tests/integration/test_alertas_api.py`; `tests/integration/test_comando_alertas.py`; `tests/unit/test_alertas_rezago.py` | parcial | La API lee las alertas visibles para el actor. Eso no acredita un despliegue con ejecución programada ni una pantalla Angular real de alertas. |
 | RF-08 | HU-07 | `POST /api/v1/reportes/<id>/confirmacion/` y `POST /api/v1/practicas/<id>/informe-externo/`, sobre prácticas laborales propias del tutor de entidad. Las lecturas de reporte incluyen `confirmacion` (#187). | `tests/integration/test_tutor_entidad.py`; pruebas de `frontend/src/app/features/tutor-entidad/` | parcial | La confirmación y la lista de pendientes ya están conectadas en modo real (#190). El informe externo laboral tiene escritura, pero no lectura ni pantalla real. El informe comunitario depende de P-01. |
@@ -45,8 +45,8 @@ Las dependencias de producción #76 a #80 están mergeadas (#98, #100, #101, #10
 
 | Estado | Cantidad | Requisitos |
 | --- | :---: | --- |
-| implementado | 7 | RF-01, RF-02, RF-04, RF-11, RF-14, RF-15, RF-16 |
-| parcial | 9 | RF-03, RF-05, RF-07, RF-08, RF-09, RF-10, RF-12, RF-13, RF-17 |
+| implementado | 8 | RF-01, RF-02, RF-04, RF-05, RF-11, RF-14, RF-15, RF-16 |
+| parcial | 8 | RF-03, RF-07, RF-08, RF-09, RF-10, RF-12, RF-13, RF-17 |
 | prototipo | 4 | RF-06, RF-18, RF-19, RF-20 |
 | pendiente | 0 | — |
 | **Total** | **20** | |
