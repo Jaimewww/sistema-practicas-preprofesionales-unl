@@ -77,7 +77,7 @@ export class Shell {
   readonly roles = ROLES;
   readonly rutaTablero = rutaTablero;
 
-  /** Periodo que muestra la tarjeta lateral (valores de la propuesta de diseño). */
+  /** Periodo y semana del demo, visibles solo en el modo de demostración. */
   readonly periodo = { nombre: PERIODO, semana: SEMANA_ACTUAL, semanas: TOTAL_SEMANAS };
   readonly avancePeriodo = Math.round((this.periodo.semana / this.periodo.semanas) * 100);
 
@@ -110,11 +110,8 @@ export class Shell {
       .toUpperCase();
     return { nombre, siglas };
   });
-  /**
-   * En modo real el periodo y la semana del estudiante dependen de su práctica y salen hoy de las
-   * constantes del demo: se ocultan solo para ese rol hasta que lleguen del API.
-   */
-  readonly mostrarPeriodo = computed(() => this.demo || this.rol().clave !== 'estudiante');
+  /** Oculta el periodo y la semana del demo en modo real para todos los roles. */
+  readonly mostrarPeriodo = computed(() => this.demo);
   /** Notificaciones sin leer; el contador solo se pinta si hay alguna. */
   readonly notificaciones = computed(() => (this.demo ? this.rol().campana : 0));
   readonly foto = computed(() => this.navegacion().datos.foto);

@@ -4,6 +4,8 @@ import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { DEMO_MODE } from '../core/auth/dashboard.guard';
 import { SesionService } from '../core/auth/sesion.service';
+import { PERIODO, SEMANA_ACTUAL, TOTAL_SEMANAS } from '../core/demo';
+import { ROLES } from './menu-roles';
 import { Shell } from './shell';
 
 @Component({ template: '<p class="pagina-de-prueba">contenido</p>' })
@@ -139,11 +141,6 @@ describe('Shell', () => {
     expect(vista.querySelector('aside')?.textContent).not.toMatch(/Semana \d+ de \d+/);
   });
 
-  it('en modo real los demás roles conservan el periodo del menú lateral', async () => {
-    const vista = await montarReal('coordinador', '/coordinador');
-    expect(vista.querySelector('aside .periodo')?.textContent).toMatch(/Semana \d+ de \d+/);
-  });
-
   it('en modo real muestra la cuenta y el tablero del perfil, sin campana ni selector demo', async () => {
     TestBed.configureTestingModule({
       imports: [Shell],
@@ -176,6 +173,65 @@ describe('Shell', () => {
     fixture.detectChanges();
     expect(vista.querySelector('.usuario__menu')?.textContent).not.toContain(
       'Cambiar de rol (demo)',
+    );
+  });
+
+  describe('tarjeta «Periodo académico» por rol en modo demo y modo real (#194)', () => {
+    const rutasRoles = ROLES.map((r) => ({ path: r.prefijo, component: Pagina, title: 'Tablero · Prácticas UNL' }));
+
+    it.each(ROLES.map((r) => [r.clave, r.prefijo] as const))(
+      'en modo demo (%s) muestra el periodo y la semana del demo',
+      async (_clave, prefijo) => {
+        TestBed.configureTestingModule({
+          imports: [Shell],
+          providers: [provideRouter(rutasRoles), { provide: DEMO_MODE, useValue: true }],
+        });
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl(`/${prefijo}`);
+        const fixture = TestBed.createComponent(Shell);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const vista = fixture.nativeElement as HTMLElement;
+
+        const tarjeta = vista.querySelector('.periodo');
+        expect(tarjeta).not.toBeNull();
+        expect(tarjeta?.textContent).toContain('Periodo académico');
+        expect(tarjeta?.textContent).toContain(PERIODO);
+        expect(tarjeta?.textContent).toContain(`Semana ${SEMANA_ACTUAL} de ${TOTAL_SEMANAS}`);
+        expect(tarjeta?.querySelector('.periodo__barra')).not.toBeNull();
+      },
+    );
+
+    it.each(ROLES.map((r) => [r.clave, r.prefijo] as const))(
+      'en modo real (%s) oculta la tarjeta y no muestra el periodo ni la semana del demo',
+      async (clave, prefijo) => {
+        TestBed.configureTestingModule({
+          imports: [Shell],
+          providers: [
+            provideRouter(rutasRoles),
+            { provide: DEMO_MODE, useValue: false },
+            {
+              provide: SesionService,
+              useValue: {
+                perfil: () => ({ nombre: 'Ada Lovelace', rol: clave }),
+                autenticado: () => true,
+              },
+            },
+          ],
+        });
+        const harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl(`/${prefijo}`);
+        const fixture = TestBed.createComponent(Shell);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const vista = fixture.nativeElement as HTMLElement;
+
+        expect(vista.querySelector('.periodo')).toBeNull();
+        const lateral = vista.querySelector('aside')?.textContent ?? '';
+        expect(lateral).not.toContain('Periodo académico');
+        expect(lateral).not.toContain(PERIODO);
+        expect(lateral).not.toContain(`Semana ${SEMANA_ACTUAL} de ${TOTAL_SEMANAS}`);
+      },
     );
   });
 });

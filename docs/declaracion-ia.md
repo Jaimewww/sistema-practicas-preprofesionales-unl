@@ -132,6 +132,14 @@ Las verificaciones de implementación de #53 y #61 siguen atribuidas a Codex seg
 | --- | --- | --- | --- |
 | Antigravity (Google DeepMind, asistente de desarrollo) | Cableado público de `POST /api/v1/practicas/<id>/evaluacion/`, pruebas sobre `URLConf` real y pantalla real de evaluación final en Angular (`EvaluacionFinalReal`) | La IA revisó el issue #181 y el estado de `origin/develop` (PR #176, #180 y #186), detectó que el endpoint de RF-17/C-11 pertenece al rol `tutor_academico` (y no a `coordinador`), propuso el plan de ejecución y tras mi aprobación registró la ruta pública en `backend/config/urls.py`, migró `test_evaluacion_final.py` al `URLConf` real, extendió `TutorAcademicoHttp`, implementó `EvaluacionFinalReal` sin fallback mock y actualizó las rutas y pruebas del frontend. Yo aprobé el plan, confirmé la ubicación en `tutor-academico` respetando RF-17/HU-11, y solicité commits separados por responsabilidad, push y apertura del PR con la plantilla del equipo. | 30/30 pruebas backend de RF-17 en verde sobre `config.urls` real, 93/93 archivos (504 pruebas) de frontend en verde (`npm test`) y compilación limpia en modo demo (`npm run build`) y modo real (`ng build --configuration real`). Revisión del PR, consolidación en `docs/api.md` (#185) y prueba cruzada pendientes. |
 
+### Actualización 03/12/2026 — Menú lateral: ocultar periodo demo en modo real (issue #194)
+
+| Herramienta | Actividad | Alcance (qué hizo la IA / qué revisó el humano) | Revisión |
+| --- | --- | --- | --- |
+| Antigravity (Google DeepMind, asistente de desarrollo) | Ocultar la tarjeta «Periodo académico» / «Semana X de Y» del demo en modo real para todos los roles y pruebas por rol en ambos modos | La IA revisó el issue #194, comprobó que el backend no expone ningún endpoint global de período académico vigente ni semana actual, propuso el plan y tras mi aprobación actualizó `shell.ts` (`mostrarPeriodo = this.demo`), `shell.html` (`@if (mostrarPeriodo)`) y agregó 16 pruebas en `shell.spec.ts` cubriendo los 8 roles en modo demo y modo real. Yo aprobé el plan y solicité commits atómicos por responsabilidad, push y creación del PR con la plantilla del equipo. | `npm test` (95/95 archivos, 537/537 pruebas en verde), `npm run build` (demo) y `ng build --configuration real` (real) sin errores. Revisión del PR y prueba cruzada pendientes. |
+
+Al integrar `develop`, se conservó la llamada `mostrarPeriodo()` en la plantilla y se mantuvo la regla de mostrar la tarjeta solo en demo.
+
 **Firma**: Melissa Contento
 
 ---
