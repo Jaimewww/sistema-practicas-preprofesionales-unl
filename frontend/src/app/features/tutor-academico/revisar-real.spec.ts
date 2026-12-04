@@ -75,12 +75,20 @@ describe('RevisarReporteReal', () => {
       Object.assign(URL, { createObjectURL: crear, revokeObjectURL: revocar });
       const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
       const { f, el } = montar(RevisarReporteReal, { r: '9' }, api);
-      botonesArchivo(el)[0].click();
-      f.detectChanges();
-      expect(api.descargarEvidencia).toHaveBeenCalledWith('/api/v1/reportes/9/evidencias/6/');
-      expect(crear).toHaveBeenCalledWith(blob);
-      expect(clic).toHaveBeenCalled();
-      expect(revocar).toHaveBeenCalledWith('blob:x');
+      vi.useFakeTimers();
+      try {
+        botonesArchivo(el)[0].click();
+        f.detectChanges();
+        expect(api.descargarEvidencia).toHaveBeenCalledWith('/api/v1/reportes/9/evidencias/6/');
+        expect(crear).toHaveBeenCalledWith(blob);
+        expect(clic).toHaveBeenCalled();
+        // Revocar en el mismo tick puede cortar la descarga en algunos navegadores.
+        expect(revocar).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1000);
+        expect(revocar).toHaveBeenCalledWith('blob:x');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('un 403 muestra la alerta y deja el botón usable', () => {
