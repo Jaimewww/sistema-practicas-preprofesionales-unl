@@ -2,12 +2,11 @@ import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
-import { Insignia, Tarjeta } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import type { Practica } from '../practicas/practica.model';
 import { PracticasApi } from '../practicas/practicas.api';
 import { aEstado } from './estudiante.util';
 import { insigniaEstadoReal, textoEstadoReal, textoTipoReal } from './practica-real.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
  * E1 real · Mis prácticas desde `GET /practicas/` (tarjeta base: tipo, subtipo, estado y horas

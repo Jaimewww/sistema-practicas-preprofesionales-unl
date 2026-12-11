@@ -4,12 +4,18 @@ import { ActivatedRoute, RouterOutlet } from '@angular/router';
 import { distinctUntilChanged, map, of, switchMap } from 'rxjs';
 import { formatoFecha } from '../../core/demo';
 import { inicial } from '../../core/estado-ui';
-import { Aviso, Insignia, Pestanas, Tarjeta, type PestanaItem } from '../../shared/ui';
+import {
+  Aviso,
+  EstadoPantalla,
+  Insignia,
+  type PestanaItem,
+  Pestanas,
+  Tarjeta,
+} from '../../shared/ui';
 import { aEstado } from './estudiante.util';
 import { MisPracticasReal } from './mis-practicas-real';
 import { PracticaEstudianteHttp, type PracticaEstudiante } from './practica-estudiante.http';
 import { idDeParam, insigniaEstadoReal, textoEstadoReal, textoTipoReal } from './practica-real.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
  * Marco real de «Mi práctica»: cabecera con la ficha de `GET /practicas/{id}/?vista=estudiante`

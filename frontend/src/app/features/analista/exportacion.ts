@@ -5,12 +5,11 @@ import { RouterLink } from '@angular/router';
 import { HOY, PERIODO, PERIODO_ANTERIOR } from '../../core/demo';
 import type { TipoPractica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Contador, Tarjeta } from '../../shared/ui';
+import { Aviso, Contador, EstadoPantalla, Tarjeta } from '../../shared/ui';
 import { AnalistaApi } from './analista.api';
 import type { FilaGeneral } from './analista.model';
 import { aEstado, filtrar, resumenFiltros } from './analista.util';
 import { construirCsv, cuerpoCsv, descargarCsv } from './csv.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** A2 · Exportación del consolidado a CSV (UTF-8, fechas ISO 8601), solo con las filas filtradas. */
 @Component({

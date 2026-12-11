@@ -2,11 +2,10 @@ import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
 import { SecretariaApi } from './secretaria.api';
 import type { ResumenSecretaria } from './secretaria.model';
 import { aEstado, tipoAnexo } from './secretaria.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 import { ESTADO_ANEXO } from '../../core/demo';
 
 /** S0 · Tablero de Secretaría: anexos por legalizar y los siguientes de la lista. */

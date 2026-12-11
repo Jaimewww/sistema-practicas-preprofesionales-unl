@@ -3,11 +3,10 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { estadoDeError } from '../../core/errores';
 import { formatoFecha } from '../../core/demo';
-import { Aviso, Pasos, Tarjeta, type PasoItem } from '../../shared/ui';
+import { Aviso, EstadoPantalla, type PasoItem, Pasos, Tarjeta } from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import type { ActividadPlan, PlanEditable } from './estudiante.model';
 import { estadoPorPractica, nombrePropio, paramPractica, practicaActual } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type GrupoActividad = FormGroup<{ descripcion: FormControl<string>; herramientas: FormControl<string>; entregable: FormControl<string> }>;
 

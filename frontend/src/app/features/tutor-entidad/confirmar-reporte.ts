@@ -5,11 +5,10 @@ import { distinctUntilChanged, map, switchMap } from 'rxjs';
 import { formatoFecha, TUTOR_ENTIDAD } from '../../core/demo';
 import { estadoDeError } from '../../core/errores';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import type { Confirmacion, ReporteConfirmable } from './tutor-entidad.model';
 import { aEstado, nombreCorto, rango, textoPracticaLarga, textoRevision, tipoRevision } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** Reporte que se muestra cuando la URL no trae `?r=`: la semana 8 de Luciana. */
 export const REPORTE_POR_DEFECTO = 'l8';

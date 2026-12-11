@@ -2,11 +2,19 @@ import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { avanceDe, ESTADO_PRACTICA, formatoFecha, RESULTADO_PRACTICA } from '../../core/demo';
 import type { EntradaHistorial, Practica as PracticaDemo } from '../../core/demo';
-import { Aviso, BarraHoras, Insignia, Pasos, Tarjeta, Vacio, type PasoItem } from '../../shared/ui';
+import {
+  Aviso,
+  BarraHoras,
+  EstadoPantalla,
+  Insignia,
+  type PasoItem,
+  Pasos,
+  Tarjeta,
+  Vacio,
+} from '../../shared/ui';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import type { DetallePractica } from './tutor-academico.model';
 import { avisoSoloLectura, confirmacion, descripcionPractica, estadoPorParametro, rangoLargo, textoPractica, textoReporte, textoRevision, tipoPractica, tipoReporte, tipoRevision } from './tutor-academico.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 import { EstadosEjemplo, type EstadoEjemplo } from './ui/estados-ejemplo';
 import { FranjaSemanas } from './ui/franja-semanas';
 

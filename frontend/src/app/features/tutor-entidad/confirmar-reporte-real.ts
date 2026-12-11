@@ -6,10 +6,9 @@ import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito } from '../../core/estado-ui';
 import { estadoDeError, mensajeDeError } from '../../core/errores';
 import { aApiError } from '../../core/api/api-error.interceptor';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeParam, insigniaReporte, RUTA_POR_CONFIRMAR, type AvisoConfirmacion } from './real.util';
 import { TutorEntidadHttp, type EvidenciaEntidad, type ReporteEntidad } from './tutor-entidad.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** R3 real · confirmar un reporte semanal (`?r=<id>`). Las evidencias son texto: la descarga queda fuera de este corte. */
 @Component({
@@ -69,7 +68,7 @@ import { EstadoPantalla } from './ui/estado-pantalla';
         </app-tarjeta>
       </div>
     } @else {
-      <app-te-estado-pantalla [estado]="e" />
+      <app-estado-pantalla [estado]="e" />
       @if (e.tipo === 'error') {
         <p><button type="button" class="boton-secundario boton--sm" (click)="cargar()">Reintentar</button></p>
       }

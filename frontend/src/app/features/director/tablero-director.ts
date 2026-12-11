@@ -4,10 +4,9 @@ import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { CARRERA, fechaCierre, formatoFecha, PERIODO } from '../../core/demo';
 import type { Practica } from '../../core/demo';
-import { Aviso, Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
 import { DirectorApi } from './director.api';
 import { aEstado, textoResultado, textoTipo, tipoResultado } from './director.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** D0 · Tablero del director: resumen de los cierres de su carrera, en solo lectura. */
 @Component({

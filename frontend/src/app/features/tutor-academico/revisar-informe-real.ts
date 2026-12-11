@@ -5,11 +5,10 @@ import { formatoFecha } from '../../core/demo';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeInforme, idDeParam, insigniaEstado, RUTA_PENDIENTES, type AvisoRevision } from './real.util';
 import { TutorAcademicoHttp, type AccionRevision, type InformeDetalle } from './tutor-academico.http';
 import { DecisionReal } from './ui/decision-real';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
  * T2 real · revisar el informe final (`?r=informe-<id>&p=<práctica>`). El API solo lee el informe

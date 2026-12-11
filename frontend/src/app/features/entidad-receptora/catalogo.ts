@@ -5,11 +5,10 @@ import { RouterLink } from '@angular/router';
 import { INSTRUMENTOS } from '../../core/demo';
 import type { InstrumentoEntidad } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Contador, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Contador, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { EntidadReceptoraApi } from './entidad-receptora.api';
 import type { FilaEntidad } from './entidad-receptora.model';
 import { aEstado, fechaCorta, HOY_TEXTO, textoInstrumento, textoVigencia, tipoVigencia } from './entidad-receptora.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type FiltroVigencia = '' | 'vigente' | 'vencido';
 
