@@ -57,6 +57,7 @@ Estilo «SIAAF renovado»: continuidad con el sistema académico que la comunida
 | `--color-superficie` | `#fffdf8` | tarjetas y paneles |
 | `--color-texto` / `--color-texto-suave` | `#212121` / `#5a6068` | texto principal / secundario |
 | `--color-borde` | `#e6dfd0` | separadores decorativos (no para bordes de controles) |
+| `--color-borde-control` | `#7b838c` | borde de campos y del `Contador` (3,84:1, WCAG 1.4.11) |
 
 ### 4.2 Tokens semánticos
 
