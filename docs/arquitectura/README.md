@@ -4,10 +4,11 @@ Modelo C4 del sistema de seguimiento de prácticas. Los elementos **planificados
 
 | Archivo | Nivel | Contenido |
 | --- | --- | --- |
-| [workspace.dsl](workspace.dsl) | C1, C2, C3 y despliegue | Workspace de Structurizr, fuente única de los cuatro diagramas siguientes. |
+| [workspace.dsl](workspace.dsl) | C1, C2, C3 y despliegue | Workspace de Structurizr, fuente única de los cinco diagramas siguientes. |
 | [c1-contexto.svg](c1-contexto.svg) | C1 Contexto | Actores (estudiante, tutor académico, tutor de la entidad, coordinador, director y secretaría) y el SIAAF como sistema externo fuera de alcance. |
-| [c2-contenedores.svg](c2-contenedores.svg) | C2 Contenedores | API backend, prototipo web, PostgreSQL, almacén de evidencias, Swagger UI/OpenAPI y portal Quarto. |
+| [c2-contenedores.svg](c2-contenedores.svg) | C2 Contenedores | Aplicación web (SPA Angular), API backend, prototipo web de plantillas (transitorio), PostgreSQL, almacén de evidencias, Swagger UI/OpenAPI y portal Quarto. |
 | [c3-componentes-api.svg](c3-componentes-api.svg) | C3 Componentes | Componentes del backend por capas: seguridad de Django, API demo, fachada, DTO, reglas, estado de demo y, planificados, vistas DRF, serializers, renderer, permisos, casos de uso, dominio, repositorios y observabilidad. |
+| [c3-componentes-frontend.svg](c3-componentes-frontend.svg) | C3 Componentes | Componentes de la SPA Angular (2026-12-11, APE 7): rutas y guard, cliente API e interceptores, sesión y autenticación, mapeo de errores y `EstadoUi`, features por rol, componentes compartidos y layout. |
 | [d1-despliegue.svg](d1-despliegue.svg) | Despliegue | Servicios `api` y `db` de `docker-compose.yml`. |
 | [c4-codigo.puml](c4-codigo.puml) | C4 Código | Diagrama de clases en PlantUML con las clases y funciones reales de `backend/apps/prototipo` y `apps/health`, más la capa DRF «planificado». |
 | [c4-codigo.svg](c4-codigo.svg) | C4 Código | Render del anterior. |
@@ -41,7 +42,7 @@ mkdir -p /tmp/c4 && docker run --rm --user "$(id -u):$(id -g)" \
   -v "$PWD/docs/arquitectura:/usr/local/workspace" -v /tmp/c4:/out \
   structurizr/structurizr export -w /usr/local/workspace/workspace.dsl -f plantuml/c4plantuml -o /out
 docker run --rm --user "$(id -u):$(id -g)" -v /tmp/c4:/data plantuml/plantuml -tsvg /data/*.puml
-# copiar structurizr-C1-Contexto.svg a c1-contexto.svg, y así con C2, C3 y D1
+# copiar structurizr-C1-Contexto.svg a c1-contexto.svg, y así con C2, C3 (API y Frontend) y D1
 ```
 
 La exportación C4-PlantUML no conserva las etiquetas ni los estilos del DSL; por eso el prefijo `[PLANIFICADO]` va en las descripciones. El trazo discontinuo se ve en Structurizr Local.

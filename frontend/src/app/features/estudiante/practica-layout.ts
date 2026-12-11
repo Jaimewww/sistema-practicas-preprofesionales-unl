@@ -1,9 +1,8 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Insignia, Pestanas, Tarjeta, type PestanaItem } from '../../shared/ui';
+import { EstadoPantalla, Insignia, type PestanaItem, Pestanas, Tarjeta } from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import { carreraCorta, estadoPorPractica, nombrePropio, paramPractica, practicaActual, rezagada, textoPractica, textoTipo, tipoPractica } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /**
  * Marco de «Mi práctica»: la tarjeta «Datos de la práctica» y las pestañas (resumen, plan,

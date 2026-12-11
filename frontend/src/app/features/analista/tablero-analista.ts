@@ -2,11 +2,10 @@ import { Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
 import { AnalistaApi } from './analista.api';
 import type { FilaGeneral } from './analista.model';
 import { aEstado } from './analista.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** A0 · Tablero del analista (DVS): resumen entre carreras, en solo lectura. */
 @Component({

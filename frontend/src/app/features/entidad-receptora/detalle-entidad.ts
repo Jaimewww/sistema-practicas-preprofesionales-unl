@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { horasValidadas } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { EntidadReceptoraApi } from './entidad-receptora.api';
 import type { FilaEntidad } from './entidad-receptora.model';
 import {
@@ -20,7 +20,6 @@ import {
   tipoEstadoPractica,
   tipoVigencia,
 } from './entidad-receptora.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** N1 · Detalle de la entidad (`?e=`): datos del instrumento y prácticas vigentes, en solo lectura. */
 @Component({

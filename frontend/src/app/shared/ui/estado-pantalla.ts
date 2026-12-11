@@ -1,6 +1,7 @@
 import { Component, computed, input } from '@angular/core';
-import type { EstadoUi } from '../../../core/estado-ui';
-import { Aviso, Vacio } from '../../../shared/ui';
+import type { EstadoUi } from '../../core/estado-ui';
+import { Aviso } from './aviso';
+import { Vacio } from './vacio';
 
 /** Pinta los estados que no son «éxito» de una carga: cargando, vacío y error (con su mensaje). */
 @Component({

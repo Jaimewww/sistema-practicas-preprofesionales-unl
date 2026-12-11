@@ -4,10 +4,9 @@ import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { avanceDe, TOTAL_SEMANAS } from '../../core/demo';
 import type { Practica } from '../../core/demo';
-import { BarraHoras, Insignia, Tarjeta } from '../../shared/ui';
+import { BarraHoras, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import { aEstado, nombrePropio, paramPractica, rezagada, textoPractica, textoTipo, tipoPractica } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** E1 · Mis prácticas: la laboral y la comunitaria son registros separados. */
 @Component({

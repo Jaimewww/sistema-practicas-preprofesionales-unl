@@ -8,7 +8,7 @@ import { formatoFecha } from '../../core/demo';
 import { estadoDeError, mensajeDeError } from '../../core/errores';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
-import { Aviso, Insignia, Tarjeta, type TipoInsignia } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta, type TipoInsignia } from '../../shared/ui';
 import { idDeParam, insigniaEstado, RUTA_EVALUACION, RUTA_PENDIENTES } from './real.util';
 import {
   TutorAcademicoHttp,
@@ -16,7 +16,6 @@ import {
   type InformeDetalle,
   type PracticaResumenReal,
 } from './tutor-academico.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 import { MINIMO_APROBACION } from './ui/formulario-evaluacion';
 
 const ESTADO_PRACTICA: Record<string, { tipo: TipoInsignia; texto: string }> = {

@@ -4,11 +4,10 @@ import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { ESTADO_ANEXO, formatoFecha } from '../../core/demo';
 import type { EstadoAnexo, TipoPractica } from '../../core/demo';
-import { Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { SecretariaApi } from './secretaria.api';
 import type { FilaAnexo } from './secretaria.model';
 import { aEstado, textoEstadoPractica, textoTipo, tipoAnexo } from './secretaria.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** S1 · Anexos por legalizar: lista con filtros por estado y tipo de práctica. */
 @Component({

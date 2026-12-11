@@ -4,6 +4,8 @@
 
 Registro de la decisión de arquitectura y los patrones de diseño del sistema, conforme al principio V de la [constitución](constitution.md) (decisiones con justificación y alternativas descartadas). El detalle operativo del API está en [api.md](api.md).
 
+> **Nota (2026-12-11, APE 7)**: las menciones a plantillas como frontend y a la SPA como opción futura (§3 y §4) son históricas. El API v1 usa Django REST Framework ([ADR 0010](adr/0010-adoptar-django-rest-framework-y-postgresql.md)) y el frontend es una SPA Angular en `frontend/`; las plantillas de `/prototipo/` quedan como prototipo transitorio. La estructura vigente está en [plan.md](../specs/001-seguimiento-practicas/plan.md) («Structure Decision») y en el C3 del frontend de [arquitectura/](arquitectura/README.md).
+
 ## 1. Arquitectura: monolito modular
 
 **Decision**: un único proceso Django (un deploy, una base) organizado en **módulos por dominio** con fronteras explícitas.

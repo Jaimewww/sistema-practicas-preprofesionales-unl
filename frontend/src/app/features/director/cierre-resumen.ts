@@ -1,10 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { avanceDe, ESTADO_ANEXO, fechaCierre, formatoFecha, CARRERA } from '../../core/demo';
 import type { Anexo } from '../../core/demo';
-import { BarraHoras, Insignia, Tarjeta } from '../../shared/ui';
+import { BarraHoras, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { DirectorApi } from './director.api';
 import { estadoPorCierre, textoResultado, textoTipoLargo, tipoResultado } from './director.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** D2 · Detalle del cierre (pestaña Resumen): datos, horas, resultado de la evaluación final y anexos. */
 @Component({

@@ -87,9 +87,30 @@ backend/
 └── tests/
     ├── unit/
     └── integration/
+
+frontend/                    # SPA Angular que consume /api/v1/ (desde la APE 6)
+├── Dockerfile, nginx.conf   # build y servicio estático (perfil `front` de docker-compose.yml)
+└── src/
+    ├── environments/        # apiBaseUrl y useMock (datos simulados o API real)
+    └── app/
+        ├── app.routes.ts    # rutas lazy por rol bajo el shell, protegidas por dashboardGuard
+        ├── app.config.ts    # interceptores HTTP y elección mock/HTTP de los contratos
+        ├── core/            # solo responsabilidades transversales
+        │   ├── api/         # ApiClient, envelope (ADR 0012), api-error.interceptor y descargas
+        │   ├── auth/        # auth.interceptor (Bearer JWT), dashboard.guard y sesion.service
+        │   ├── demo/        # datos sintéticos compartidos por los *.mock.ts
+        │   ├── errores.ts   # traduce ApiError a mensaje y acción de la interfaz
+        │   └── estado-ui.ts # EstadoUi: inicial, cargando, éxito, vacío y error
+        ├── features/        # una carpeta por rol o flujo (estudiante, tutor-academico, coordinador…)
+        │   └── <feature>/   # páginas, *.routes.ts, *.model.ts, *.api.ts (contrato abstracto),
+        │                    # *.http.ts (adaptador real), *.mock.ts y ui/ propios de la feature
+        ├── shared/ui/       # componentes reutilizables (EstadoPantalla, Tarjeta, Kpi, Aviso…)
+        └── layout/          # shell, menu-roles, pagina-banner y mascota
 ```
 
 **Structure Decision**: se elige una **aplicación web server-rendered con plantillas de Django**, sin API REST completa en el MVP (decisión del 2026-10-12, ver [research.md](./research.md)); el detalle de arquitectura y patrones (monolito modular, DTO, Facade) está en [docs/arquitectura.md](../../docs/arquitectura.md). El backend es un proyecto Django único, sin microservicios, organizado en aplicaciones por dominio con fronteras explícitas: una por cada área del spec, más `auditoria` porque la trazabilidad es un requisito propio (RF-10) y no un detalle de otra aplicación. Las plantillas viven en `templates/`; si más adelante el producto pide una SPA, la migración agrega una API con Django REST Framework y un frontend separado.
+
+> **Nota (2026-12-11, APE 7)**: esa migración ocurrió. El backend expone `/api/v1/` con Django REST Framework ([ADR 0010](../../docs/adr/0010-adoptar-django-rest-framework-y-postgresql.md)), autenticación JWT ([ADR 0011](../../docs/adr/0011-metodo-de-autenticacion-de-la-api.md)) y el envelope universal ([ADR 0012](../../docs/adr/0012-contrato-universal-de-respuesta.md)), y desde la APE 6 el frontend es una **SPA en Angular 22** (`frontend/`) que consume esa API. Ningún ADR registra todavía la elección de Angular; las plantillas de `/prototipo/` quedan como prototipo transitorio, solo con `DEBUG=True`. La SPA se organiza así: `core/` reúne solo lo transversal (cliente del API con sus interceptores, guard e interceptor de autenticación, mapeo de errores y `EstadoUi`); `features/` agrupa por rol o flujo las páginas, rutas, modelos y servicios de acceso al API (un contrato abstracto `*.api.ts` con su adaptador `*.http.ts` y su `*.mock.ts`); `shared/ui/` tiene los componentes reutilizables y `layout/` el shell de navegación. Las reglas de negocio y la autorización efectiva siguen en el backend: `dashboardGuard` solo oculta la navegación que no corresponde al rol y la API vuelve a validar cada permiso. Diagramas: C2 y C3 del frontend en [docs/arquitectura/](../../docs/arquitectura/README.md).
 
 ## Complexity Tracking
 

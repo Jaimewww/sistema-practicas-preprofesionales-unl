@@ -7,11 +7,10 @@ import { ApiError } from '../../core/api/envelope';
 import { formatoFecha } from '../../core/demo';
 import { cargando, exito, inicial, type EstadoUi } from '../../core/estado-ui';
 import { estadoDeError, mensajeDeError } from '../../core/errores';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import type { EvidenciaReal } from '../tutor-academico/tutor-academico.http';
 import { textoReporte, tipoReporte } from './estudiante.util';
 import { errorDeEvidencias, ReportesEstudianteHttp, type ReporteEstudiante } from './reportes-estudiante.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** `?r=`/`?p=` como id positivo; `null` cuando falta: en modo real no se inventa nada del demo. */
 function idDeParam(valor: string | null): number | null {

@@ -3,10 +3,9 @@ import { Router, RouterLink } from '@angular/router';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { insigniaEstado, RUTA_EVALUACION, type AvisoRevision } from './real.util';
 import { TutorAcademicoHttp, type PendienteReal } from './tutor-academico.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** T1 real · cola de pendientes del API: solo práctica, semana/horas o versión y estado (sin inventar el resto). */
 @Component({

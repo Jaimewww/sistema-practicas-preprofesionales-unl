@@ -2,13 +2,12 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { estadoDeError } from '../../core/errores';
 import type { EstadoPractica } from '../../core/demo';
 import { CoordinadorApi } from './coordinador.api';
 import type { DetallePractica } from './coordinador.model';
 import { componente, estadoDemo, estadoPorPractica, nombrePropio, paramsPractica, textoEstado, tipoEstado } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type Accion = 'suspender' | 'cancelar';
 

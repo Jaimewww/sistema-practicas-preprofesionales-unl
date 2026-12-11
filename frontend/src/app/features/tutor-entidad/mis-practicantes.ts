@@ -4,10 +4,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { avanceDe } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import { aEstado, subtipoTitulo, textoEstadoPractica, tipoEstadoPractica } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type FiltroAvance = '' | 'rezagada' | 'aldia';
 

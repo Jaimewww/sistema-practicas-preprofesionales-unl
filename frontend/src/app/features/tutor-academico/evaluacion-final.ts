@@ -1,9 +1,8 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Tarjeta } from '../../shared/ui';
+import { EstadoPantalla, Tarjeta } from '../../shared/ui';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import { estadoPorParametro } from './tutor-academico.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 import { EstadosEjemplo, type EstadoEjemplo } from './ui/estados-ejemplo';
 import { FormularioEvaluacion, MINIMO_APROBACION } from './ui/formulario-evaluacion';
 

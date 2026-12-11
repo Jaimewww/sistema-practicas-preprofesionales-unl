@@ -5,11 +5,10 @@ import { forkJoin } from 'rxjs';
 import { avanceDe, formatoFecha } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import type { ReporteConfirmable } from './tutor-entidad.model';
 import { aEstado, nombreCorto, subtipoTitulo } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 interface DatosTablero {
   practicantes: Practica[];

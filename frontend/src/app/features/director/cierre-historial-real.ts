@@ -5,10 +5,9 @@ import { catchError, distinctUntilChanged, EMPTY, map, of, switchMap } from 'rxj
 import { formatoFecha } from '../../core/demo';
 import { estadoDeError } from '../../core/errores';
 import { inicial, type EstadoUi } from '../../core/estado-ui';
-import { Aviso, Pasos, Tarjeta, type PasoItem } from '../../shared/ui';
+import { Aviso, EstadoPantalla, type PasoItem, Pasos, Tarjeta } from '../../shared/ui';
 import { aEstado } from './director.util';
 import { DirectorHistorialHttp, type HistorialEvento } from './director-historial.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** `?p=` como ID positivo; en modo real no se inventa el cierre 8 del demo. */
 function idDeParam(valor: string | null): number | null {

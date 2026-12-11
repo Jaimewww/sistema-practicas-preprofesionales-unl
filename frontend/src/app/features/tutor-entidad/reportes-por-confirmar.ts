@@ -3,11 +3,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatoFecha } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import type { ReporteConfirmable } from './tutor-entidad.model';
 import { aEstado, nombreCorto, rango, textoRevision, tipoRevision } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** R2 · Reportes por confirmar: los reportes de sus practicantes que la entidad aún no confirma, con filtros. */
 @Component({
