@@ -1,6 +1,6 @@
 # Matriz Front–API
 
-Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (`0321036`). La disponibilidad de la API no implica que la pantalla Angular ya la consuma.
+Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (`f530bfb`). La disponibilidad de la API no implica que la pantalla Angular ya la consuma.
 
 **Estado de API:** **D** publicada en `develop` · **FALTA**: operación real no expuesta. Las rutas bajo `/prototipo/api/v1/` no cuentan como API real.
 
@@ -12,7 +12,7 @@ Cruce de [`mapa-pantallas.md`](mapa-pantallas.md) con la API real en `develop` (
 | Usuario actual | `GET /api/v1/me/` (rol, nombre, carrera) para el menú por rol: **D** |
 | Sobre de respuesta (ADR-0012) | `{success, message, data, errors, meta}`; el código de máquina va en `errors.code`: **D** |
 | OpenAPI | Generado en `/api/v1/schema/` y `/api/v1/docs/`; no hay esquema versionado en el repo |
-| CORS | No configurado. Solo hace falta si el front se sirve desde otro origen |
+| CORS | Configurado para `http://localhost:4200` (`backend/config/settings.py`); para servir el frontend desde otro origen hay que configurarlo explícitamente. |
 
 ## Por pantalla
 
