@@ -32,7 +32,7 @@ Las prácticas preprofesionales son obligatorias para titularse en la UNL, pero 
 | --- | --- | --- |
 | Problema, alcance y actores | [Contexto](docs/portal/contexto.qmd) y [especificación](specs/001-seguimiento-practicas/spec.md) | Completo |
 | Requisitos funcionales y no funcionales | [Especificación §7 y §8](specs/001-seguimiento-practicas/spec.md) | Completo (20 RF, 11 RNF) |
-| Trazabilidad RF → código → prueba | [Matriz de trazabilidad](docs/trazabilidad.md) | Completo; 8 RF implementados, 5 parciales y 7 solo en prototipo; 0 pendientes |
+| Trazabilidad RF → código → prueba | [Matriz de trazabilidad](docs/trazabilidad.md) | 8 RF implementados, 8 parciales, 4 en prototipo y 0 pendientes |
 | Modelado BPMN | [BPMN](docs/portal/bpmn.qmd) y [análisis previo](docs/bpmn/analisis-proceso-reporte-semanal.md) | Completo |
 | Arquitectura C4 y UML | [C4 y UML](docs/portal/arquitectura-c4.qmd) | Completo; el diagrama de código refleja los módulos reales de `backend/apps/` |
 | Decisiones de arquitectura (ADR) | [Índice de ADR](docs/adr/README.md) | 16 ADR; 1 en estado «Propuesta» (0016) |
