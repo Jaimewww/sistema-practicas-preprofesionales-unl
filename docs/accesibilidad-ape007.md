@@ -8,7 +8,7 @@ Alcance: pantalla **E4 Registrar horas** (`/estudiante/reportes/nuevo`) en modo 
 | --- | --- | --- | --- |
 | Contraste de texto | 1.4.3 (4,5:1) | fórmula de luminancia relativa sobre cada par de tokens (tabla 2) | ✓ 15 de 15 pares de texto |
 | Contraste de controles | 1.4.11 (3:1) | mismo cálculo sobre bordes de campos | ✗ → ✓ tras el ajuste A1 |
-| Navegación por teclado | 2.1.1 | recorrido con la tecla Tab real en Chromium (script en §4) | ✓ 16 elementos alcanzables en escritorio, 12 en móvil; sin trampas de foco |
+| Navegación por teclado | 2.1.1 | 25 pulsaciones de Tab en Chromium sobre E4 en modo demo (`useMock: true`, componente `NuevoReporte`), a 1440 × 900 y 390 × 844 (script en §4) | ✓ 16 elementos alcanzados en escritorio y 12 en móvil; ⚠ ver L5 |
 | Foco visible | 2.4.7 | `:focus-visible` y contorno calculado de cada elemento enfocado | ✓ 16/16: contorno 3 px `#00509e` (2 px en el contenedor del `Contador`) |
 | Etiquetas de campos | 3.3.2, 4.1.2 | todo `input`/`select`/`textarea` tiene `<label for>` o `aria-label` | ✓ 3/3 campos; los botones − / + dicen «Disminuir/Aumentar horas» |
 | Mensajes de error | 3.3.1 | error de horas con 0 h | ✓ texto + `role="alert"`; ⚠ ver L1 |
@@ -49,6 +49,7 @@ Alcance: pantalla **E4 Registrar horas** (`/estudiante/reportes/nuevo`) en modo 
 | L2 | Limitación | En `app-barra-horas`, el tramo «en revisión» casi no se distingue de la pista (1,75:1). | Atenuado: la barra tiene `role="img"` con `aria-label` y la leyenda repite las cifras en texto. Pendiente: oscurecer `--horas-revision` o agregar un patrón. |
 | L3 | Limitación | El trato mezcla tú y usted («Debes reportar al menos 1 hora» / «Cuentan para su avance»). | Pendiente: unificar en usted, como el resto del sistema. |
 | L4 | Alcance | La revisión es automática y sobre una pantalla; no se probó con lector de pantalla ni con personas usuarias. | Pendiente para una iteración con NVDA/Orca. |
+| L5 | Alcance | El recorrido con Tab solo registra qué elementos alcanza el foco y si muestran un indicador visible. No comprueba por sí solo la ausencia de trampas de foco (no recorre hacia atrás con Shift+Tab ni abre diálogos o menús) ni cubre el formulario real (`NuevoReporteReal`, modo `useMock: false`) con sus estados de envío. | Pendiente: repetir el recorrido sobre `NuevoReporteReal` y comprobar trampas de foco por separado. |
 
 ## 4. Evidencia
 

@@ -24,7 +24,7 @@ flowchart LR
   V --> E4
   API -- "409 semana duplicada" --> D["«La práctica ya tiene un reporte<br/>registrado para esa semana.»"]
   D -- "elegir otra semana" --> E4
-  D -- "abrir el reporte enviado" --> E5
+  D -. "abrir el reporte enviado<br/>(solo prototipo)" .-> E5
   API -- "401" --> L["Iniciar sesión"]
   API -- "403 / 404" --> S["Ocultar acción / volver a elegir la práctica"]
 ```
@@ -35,8 +35,10 @@ flowchart LR
 | 1b | No tiene reportes todavía | «Aún no hay reportes semanales. Registre las horas de su primera semana.» + botón «Nuevo reporte semanal» | vacío |
 | 2 | Pulsa «Nuevo reporte semanal» | formulario de una columna; las reglas se ven junto a cada campo | — |
 | 3 | Envía con datos incompletos | cada campo con error se marca con texto y se conserva lo escrito (400) | error |
-| 4 | Envía una semana que ya reportó | aviso de error con el mensaje del backend traducido y dos salidas (409) | error |
+| 4 | Envía una semana que ya reportó | aviso de error con el mensaje del backend traducido (409); se conserva lo escrito para elegir otra semana | error |
 | 5 | Envía datos válidos | aviso de éxito, enlace «Ver el reporte»; el reporte queda «En revisión» | éxito |
+
+En el 409, el flujo real (`NuevoReporteReal`) solo muestra el aviso. El acceso «abra el reporte ya enviado» existe solo en el prototipo ([`06-nuevo-reporte-semanal.html`](diseno/estudiante/06-nuevo-reporte-semanal.html)); por eso aparece punteado en el diagrama. Esa navegación queda fuera de este PR.
 
 ## 2. Trazabilidad feature → interfaz → componente → API
 
