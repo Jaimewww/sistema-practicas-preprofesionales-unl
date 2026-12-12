@@ -2,15 +2,18 @@
 
 Dos catálogos y los registros del modelo de datos: entidades receptoras, períodos
 académicos, `Practica` (RF-14), `AsignacionTutor`, los servicios internos de asignación
-(T018), transiciones de estado (T017) y registro de la fecha real de inicio (T10), y su
-acción autenticada `POST /api/v1/practicas/<id>/inicio/` (T11). Sin datos de ejemplo.
+(T018), transiciones de estado (T017) y registro de la fecha real de inicio (T10), y sus
+acciones HTTP autenticadas: el registro de la fecha real de inicio (`POST
+/api/v1/practicas/<id>/inicio/`, T11) y la suspensión (`POST
+/api/v1/practicas/<id>/suspension/`, RF-13 S7-S9). Sin
+datos de ejemplo.
 
 ## Ruta rápida
 
 1. Modelos y servicios: `backend/apps/entidades/models.py` (`EntidadReceptora`), `backend/apps/practicas/models.py` (`Periodo`, `Practica`, `AsignacionTutor`) y `backend/apps/practicas/services.py` (`asignar_practica`, `cambiar_estado_practica`, `registrar_inicio_practica`).
-2. API: `backend/apps/practicas/api.py` (`PracticasListaView`, `PracticaDetalleView` e `InicioPracticaView`) y la ruta en `backend/config/urls.py`.
+2. API: `backend/apps/practicas/api.py` (`PracticasListaView`, `PracticaDetalleView` e `InicioPracticaView`), `backend/apps/practicas/transiciones_api.py` (`SuspenderPracticaView`) y las rutas en `backend/config/urls.py`.
 3. Migraciones: `backend/apps/entidades/migrations/0001_initial.py`, `backend/apps/practicas/migrations/0001_initial.py` (períodos), `0002_practica.py` y `0003_asignaciontutor.py`.
-4. Pruebas: `backend/tests/unit/test_entidad_receptora.py`, `test_periodo.py`, `test_practica.py`, `test_asignacion_tutor.py`, `test_asignacion_practica.py`, `test_transiciones_practica.py`, `test_practica_fecha_inicio_real.py` y `test_registrar_inicio_practica.py`; HTTP, `backend/tests/integration/test_inicio_practica.py`.
+4. Pruebas: `backend/tests/unit/test_entidad_receptora.py`, `test_periodo.py`, `test_practica.py`, `test_asignacion_tutor.py`, `test_asignacion_practica.py`, `test_transiciones_practica.py`, `test_practica_fecha_inicio_real.py` y `test_registrar_inicio_practica.py`; HTTP, `backend/tests/integration/test_inicio_practica.py` y `backend/tests/integration/test_transiciones_practica_api.py`.
 
 Fuente: `specs/001-seguimiento-practicas/data-model.md` (apartados `Periodo`,
 `EntidadReceptora`, `Practica` y `AsignacionTutor`) y T014/T015/T017/T018 en
@@ -209,8 +212,9 @@ configuración o añadir una fila posterior no cambia las horas ya asignadas.
 
 `backend/apps/practicas/services.py` expone `cambiar_estado_practica(*, practica,
 nuevo_estado, autor, motivo="")`: una interfaz **interna para llamadores de
-confianza**, sin endpoint, vista ni cierre público, que no sustituye las políticas
-superiores de T019/T024/T051/T054. Las aristas son las siete de `data-model.md`:
+confianza**; el cierre no tiene superficie pública y la acción RF-13 de suspensión se
+expone en la sección siguiente. No sustituye las políticas superiores de
+T019/T024/T051/T054. Las aristas son las siete de `data-model.md`:
 
 | Arista | Motivo obligatorio | Solo el coordinador de la carrera |
 | --- | --- | --- |
@@ -246,6 +250,38 @@ El motivo queda en el historial y, al suspender o cancelar, en `motivo_suspensio
 El bloqueo solo se prueba en PostgreSQL: la prueba con dos conexiones se omite en SQLite, que no soporta
 `SELECT ... FOR UPDATE`. **Cerrar aquí no valida RF-09** (100 % de horas validadas, informe final revisado,
 informe externo y evaluación final; el 70 % es calificación, no cierre): esas políticas son T019/T024/T051/T054.
+
+## Acción pública de suspensión (RF-13, S7-S9)
+
+`POST /api/v1/practicas/<id>/suspension/` es un adaptador HTTP fino de
+`cambiar_estado_practica`. La ruta fija el destino en el servidor y exige el origen
+exacto sobre la fila bloqueada, dentro de la misma transacción que delega la escritura
+en el servicio. Vista: `SuspenderPracticaView` en
+`backend/apps/practicas/transiciones_api.py`; ruta en `backend/config/urls.py`. El
+cierre no se expone: `en_revision_final → cerrada` sigue siendo mecanismo interno de
+RF-09.
+
+| Acción | Origen exacto | Destino | Motivo |
+| --- | --- | --- | --- |
+| `suspension` | `en_curso` | `suspendida` | Obligatorio, no vacío |
+
+| Decisión | Regla |
+| --- | --- |
+| Actor | Usuario autenticado del servidor con rol `coordinador` activo; el rol lo comprueba `rol_requerido` en `initial()` |
+| Carrera | La fila se busca con `practicas_visibles_para` (T019); otra carrera y una inexistente dan el mismo `404` antes del cuerpo |
+| Origen | Se comprueba sobre la fila bloqueada con `select_for_update()` **antes** de llamar al servicio; un origen distinto da `409 transicion_invalida` con «Transición no permitida: de «origen» a «destino».» |
+| Concurrencia | Bloqueo, comprobación de origen y `cambiar_estado_practica` comparten una transacción: ninguna otra arista se cuela entre lectura y escritura |
+| Destino | Lo fija la ruta, nunca el cliente: no hay cierre ni estado arbitrario |
+| Cuerpo | Objeto JSON con la única clave `motivo`; claves extra y cuerpos que no son objeto dan `400`, y un `motivo` que no es texto también |
+| Motivo | El servicio exige texto no vacío al suspender |
+| Respuesta | `200` con `{id, estado, estado_display}`; el envelope es el de #77 |
+| Permisos | `401` sin identidad o cuenta inactiva → `403` rol ajeno → `404` fuera de alcance o inexistente → `400` cuerpo → `409` origen |
+| Fallo cerrado | Una clave de dominio no prevista responde `500 error_interno` sin publicar el mensaje del dominio |
+| Efectos | Solo a través de `cambiar_estado_practica`: estado, motivo de suspensión y una fila de `HistorialEstado`; un rechazo no escribe |
+| OpenAPI | `/api/v1/schema/` publica el POST con `jwtAuth` y las respuestas `200`, `400`, `401`, `403`, `404` y `409` |
+
+El `404` de una práctica ajena es idéntico al de una inexistente y no depende del
+cuerpo, y el rol se comprueba antes que la existencia y que el cuerpo.
 
 ## Asignación de tutor
 
@@ -333,11 +369,16 @@ cuando las fechas están incompletas o son inválidas.
 - [ ] `cambiar_estado_practica` acepta las siete aristas y rechaza el resto sin escribir nada.
 - [ ] El rechazo deja iguales estado, motivos, filas e historial, y un fallo del historial deshace el estado nuevo.
 - [ ] La concurrencia se prueba en PostgreSQL; en SQLite esa prueba se omite, no se simula.
+- [ ] `POST /api/v1/practicas/<id>/suspension/` solo acepta POST y solo al coordinador activo de la carrera: rol ajeno `403`, práctica ajena o inexistente `404` idéntico aunque el cuerpo venga malformado.
+- [ ] La suspensión exige su origen exacto (`en_curso → suspendida`); otro origen da `409 transicion_invalida`.
+- [ ] El cuerpo solo acepta `motivo`; suspender exige motivo no vacío, y los rechazos no cambian estado ni historial.
+- [ ] La acción válida responde `200` con `{id, estado, estado_display}` y deja una fila de historial con autor, origen, destino y motivo recortado; el cierre no se expone.
 
 ## Siguiente paso
 
 La reasignación y el filtro de tutores de T019, las acciones de plan de T024, las
-políticas de cierre y devolución de T051, las de suspensión de T054, el admin de T020,
+políticas de cierre y devolución de T051, las reglas de suspensión de T054 más allá
+de la acción RF-13 expuesta, el admin de T020,
 la validación de negocio de la fecha (¿dentro del período?) y el calendario de reportes
 que la usa (T12) quedan fuera de esta unidad.
 

@@ -131,7 +131,8 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 ### 4.2 Configuración de carrera y transiciones de coordinación (RF-12, RF-13)
 
 - **RF-12 (C-17):** `PUT /api/v1/carreras/<codigo>/configuracion/` guarda la configuración por modalidad. Solo puede guardarla un coordinador de esa carrera. La ruta publica `PUT`, no `GET`: la lectura para precargar el formulario queda pendiente.
-- **RF-13 (C-15):** el servicio `cambiar_estado_practica` persiste la suspensión, la reanudación y la cancelación. Todavía no hay una operación HTTP real para que el coordinador las ejecute.
+- **RF-13 (C-15):** `POST /api/v1/practicas/<id>/suspension/` (en curso → suspendida). Solo el coordinador activo de la carrera puede ejecutarla. No expone el cierre de RF-09.
+- **Cuerpo y respuesta:** `motivo` no vacío para suspender. `200` con `id`, `estado` y `estado_display`; una transición correcta registra su autor y motivo en el historial. `400` para cuerpo o motivo inválidos, `401` sin JWT, `403` para rol ajeno, `404` para práctica inexistente o fuera de la carrera y `409` si el estado no permite la acción. Los rechazos no cambian la práctica ni su historial.
 
 ## 5. Registro de reportes semanales (#101, #78)
 
