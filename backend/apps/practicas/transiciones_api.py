@@ -1,19 +1,21 @@
-"""Acción pública de suspensión (RF-13, S7-S9).
+"""Acciones públicas de suspensión y reanudación (RF-13, S7-S9).
 
-``POST /api/v1/practicas/{id}/suspension/`` es un adaptador HTTP fino de
-``cambiar_estado_practica``. La ruta fija el destino en el servidor y exige el
-origen exacto sobre la fila bloqueada dentro de la misma transacción, así que el
-cliente no elige el estado ni otra arista de las que admite el servicio. El
-cierre (``en_revision_final → cerrada``) no se expone porque sigue siendo
-mecanismo interno de RF-09.
+``POST /api/v1/practicas/{id}/suspension/`` y ``/reanudacion/`` son adaptadores
+HTTP finos de ``cambiar_estado_practica``. Cada ruta fija el destino en el
+servidor y exige el origen exacto sobre la fila bloqueada dentro de la misma
+transacción, así que el cliente no elige ni el estado ni otra arista: la
+reanudación no corre desde «asignada» ni «en revisión final» aunque el servicio
+interno admita ``asignada → en_curso``, y el cierre
+(``en_revision_final → cerrada``) no se expone porque sigue siendo mecanismo
+interno de RF-09.
 
 El actor es siempre el usuario autenticado del servidor; el rol ``coordinador``
 y el alcance de carrera los resuelven ``apps.seguridad`` y
 ``practicas_visibles_para`` (T019), no la vista. Una práctica de otra carrera y
 una inexistente responden el mismo 404 antes de leer el cuerpo. El cuerpo es un
 objeto JSON con la única clave ``motivo``: suspender exige un motivo no vacío
-(lo decide el servicio). Los rechazos no escriben estado ni historial, y una
-clave de dominio no prevista falla cerrado sin publicarla.
+(lo decide el servicio) y reanudar no. Los rechazos no escriben estado ni
+historial, y una clave de dominio no prevista falla cerrado sin publicarla.
 """
 
 from collections.abc import Callable, Mapping
@@ -257,3 +259,22 @@ class SuspenderPracticaView(TransicionPracticaView):
 
     origen = Practica.Estado.EN_CURSO
     destino = Practica.Estado.SUSPENDIDA
+
+
+@extend_schema_view(
+    post=extend_schema(
+        summary="Reanudar una práctica suspendida",
+        description=(
+            "Acción del coordinador de la carrera: solo ``suspendida`` → "
+            "``en_curso``, sin motivo obligatorio. No reanuda desde ``asignada`` ni "
+            "``en_revision_final`` aunque el servicio interno admita esa arista."
+        ),
+        request=TransicionPracticaSerializer,
+        responses=RESPUESTAS,
+    )
+)
+class ReanudarPracticaView(TransicionPracticaView):
+    """``POST /api/v1/practicas/{id}/reanudacion/``: suspendida → en curso."""
+
+    origen = Practica.Estado.SUSPENDIDA
+    destino = Practica.Estado.EN_CURSO
