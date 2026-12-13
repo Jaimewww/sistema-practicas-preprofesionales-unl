@@ -58,7 +58,8 @@ Todo error de la API DRF (`/api/v1/`, [ADR 0012](adr/0012-contrato-universal-de-
 | `409` | `practica_no_admite_plan` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/`, `/api/v1/planes/<id>/aprobar/` o `…/devolver/` con la práctica fuera de «asignada» y «en curso» (suspendida, en revisión final, cerrada o cancelada), §5.4 |
 | `409` | `plan_no_reenviable` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/plan/` con la última versión «en revisión» o «aprobado»: solo se reenvía tras una devolución, §5.4 |
 | `409` | `plan_no_en_revision` | `Solicitud inválida.` | `POST /api/v1/planes/<id>/aprobar/` o `…/devolver/` sobre un plan que ya se decidió («aprobado» o «devuelto»), §5.4 |
-| `409` | `practica_no_en_revision_final` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/informe-final/` o `POST /api/v1/practicas/<id>/evaluacion/` cuando la práctica no está «en revisión final», §5.5 |
+| `409` | `practica_no_en_revision_final` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/informe-final/`, `POST /api/v1/practicas/<id>/evaluacion/` (§5.5) o `POST /api/v1/practicas/<id>/cierre/` (§4.3) cuando la práctica no está «en revisión final» (incluye reintento de cierre sobre «cerrada») |
+| `409` | `requisitos_cierre_incompletos` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/cierre/` (§4.3) cuando falta uno o más requisitos obligatorios de RF-09 (`errors.faltantes` detalla cada requisito pendiente, incluido el bloqueo de modalidad comunitaria por P-01) |
 | `409` | `falta_informe_externo` | `Solicitud inválida.` | Vista `EvaluacionFinalView` (§5.5) cuando falta el informe externo del tutor de entidad (laboral) o el informe del proyecto de vinculación (comunitaria, P-01) |
 | `409` | `falta_informe_estudiante` | `Solicitud inválida.` | Vista `EvaluacionFinalView` (§5.5) cuando falta el informe final del estudiante validado (`InformeEstudiante`) |
 | `409` | `evaluacion_ya_registrada` | `Solicitud inválida.` | `POST /api/v1/practicas/<id>/evaluacion/` (§5.5) sobre una práctica que ya tiene evaluación final |
@@ -132,6 +133,37 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 
 - **RF-12 (C-17):** `PUT /api/v1/carreras/<codigo>/configuracion/` guarda la configuración por modalidad. Solo puede guardarla un coordinador de esa carrera. La ruta publica `PUT`, no `GET`: la lectura para precargar el formulario queda pendiente.
 - **RF-13 (C-15):** el servicio `cambiar_estado_practica` persiste la suspensión, la reanudación y la cancelación. Todavía no hay una operación HTTP real para que el coordinador las ejecute.
+
+### 4.3 Cierre condicionado de la práctica (RF-09, #204)
+
+```bash
+curl -s -X POST -H 'Authorization: Bearer <access>' \
+  http://127.0.0.1:8000/api/v1/practicas/1/cierre/
+```
+
+`POST /api/v1/practicas/<id>/cierre/` ejecuta el cierre condicionado real de una práctica en estado `en_revision_final` (distinto de la ruta demo `/prototipo/api/v1/practicas/<id>/cierre/` de §8 y de las transiciones de RF-13). Solo el **coordinador activo de la carrera de la práctica** puede cerrarla.
+
+- **Cuerpo**: no requiere cuerpo (acepta petición vacía o `{}`). Cualquier clave enviada o cuerpo que no sea objeto JSON responde `400`.
+- **Requisitos obligatorios (guard de RF-09)**:
+  1. **Horas requeridas validadas**: la suma de reportes en estado `validado` alcanza `horas_requeridas` (los reportes `en_revision` o `devuelto` no cuentan).
+  2. **Informe final del estudiante validado**: la última versión de `InformeEstudiante` está en estado `validado`.
+  3. **Informe externo registrado**: existe `InformeFinal` para la práctica. **Dependencia P-01 (modalidad comunitaria)**: esta condición **no se omite** en prácticas comunitarias; mientras P-01 siga pendiente para registrar el informe del proyecto de vinculación, el cierre comunitario responde `409 requisitos_cierre_incompletos` indicando en `errors.faltantes.informe_externo` que falta el informe del proyecto de vinculación.
+  4. **Evaluación final registrada**: existe `EvaluacionFinal` para la práctica. El cierre **conserva el resultado** de la evaluación, tanto `aprobada` (≥ 70 %) como `no_aprobada` (< 70 %, p. ej. `69.99 %`).
+- **Efectos**: pasa `Practica.estado` de `en_revision_final` a `cerrada` y registra una única entrada en `HistorialEstado` con el coordinador autenticado como autor. Ante cualquier rechazo (`400`, `401`, `403`, `404`, `409`), no modifica el estado ni escribe historial.
+
+| Respuesta | `errors.code` | Cuándo |
+| --- | --- | --- |
+| `200` + `data = {id, estudiante_id, tipo, subtipo, estado, horas_requeridas, evaluacion}` | — | Práctica cerrada (`estado: "cerrada"`) conservando `evaluacion` (`id`, `practica_id`, `porcentaje`, `resultado`, `autor_id`, `fecha`) |
+| `400` | — (`{campo: [texto]}` / `non_field_errors`) | Cuerpo no objeto JSON o con claves no admitidas |
+| `401` | `no_autenticado` | Sin token JWT válido o cuenta inactiva |
+| `403` | `permiso_denegado` | El actor no tiene rol `coordinador` |
+| `404` | `no_encontrado` | La práctica no existe **o** pertenece a otra carrera; ambos casos responden idéntico |
+| `409` | `practica_no_en_revision_final` | La práctica no está en `en_revision_final` (incluye un segundo intento sobre una práctica ya `cerrada`) |
+| `409` | `requisitos_cierre_incompletos` | Falta uno o más requisitos obligatorios; `errors.faltantes` devuelve un mapa con cada requisito faltante (`horas_validadas`, `informe_estudiante`, `informe_externo`, `evaluacion_final`) y su detalle |
+| `500` | `error_interno` | Clave de dominio no prevista (fallo cerrado sin exponer detalles) |
+
+- **Contrato OpenAPI**: publicado en `/api/v1/schema/` y `/api/v1/docs/` con `jwtAuth` y respuestas `200`, `400`, `401`, `403`, `404` y `409`.
+- **Fuera de este aporte**: pantalla Angular de cierre, consolidado RF-19 y transiciones RF-13 (#201).
 
 ## 5. Registro de reportes semanales (#101, #78)
 
