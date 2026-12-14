@@ -1,17 +1,18 @@
-"""Acciones públicas de suspensión y reanudación (RF-13, S7-S9).
+"""Acciones públicas de suspensión, reanudación y cancelación (RF-13, S7-S9).
 
-``POST /api/v1/practicas/{id}/suspension/`` y ``/reanudacion/`` son adaptadores
-finos de ``cambiar_estado_practica``: cada acción fija su destino y exige el
-origen exacto sobre la fila bloqueada, así que la reanudación no corre desde
-«asignada» ni «en revisión final» —aunque el servicio interno admite
-``asignada → en_curso``— y ninguna de las dos rutas abre el cierre. El cliente
-no elige el estado: el cuerpo solo admite ``motivo``.
+``POST /api/v1/practicas/{id}/suspension/``, ``/reanudacion/`` y
+``/cancelacion/`` son adaptadores finos de ``cambiar_estado_practica``. Cada
+acción fija su destino y exige el origen exacto sobre la fila bloqueada, así que
+la reanudación no corre desde «asignada» ni «en revisión final» —aunque el
+servicio interno admite ``asignada → en_curso``— y ninguna de las tres rutas
+abre el cierre. El cliente no elige el estado: el cuerpo solo admite ``motivo``.
 
 Solo el coordinador activo de la carrera de la práctica actúa; la práctica de
-otra carrera y la inexistente responden el mismo 404. Suspender exige un motivo
-no vacío; reanudar no lo exige. La respuesta 200 es el envelope de #77 con
-``id``, ``estado`` y ``estado_display``, un origen distinto del exigido es 409
-``transicion_invalida`` y ningún rechazo escribe estado ni historial.
+otra carrera y la inexistente responden el mismo 404. Suspender y cancelar
+exigen un motivo no vacío; reanudar no lo exige. La respuesta 200 es el envelope
+de #77 con ``id``, ``estado`` y ``estado_display``, un origen distinto del
+exigido es 409 ``transicion_invalida`` y ningún rechazo escribe estado ni
+historial.
 """
 
 from collections.abc import Callable
@@ -32,9 +33,11 @@ from tests.integration.test_reportes_flujo import FlujoFixturesMixin, crear_usua
 
 SUSPENSION = "/api/v1/practicas/{}/suspension/"
 REANUDACION = "/api/v1/practicas/{}/reanudacion/"
+CANCELACION = "/api/v1/practicas/{}/cancelacion/"
 RUTAS = {
     "suspension": (SUSPENSION, Practica.Estado.SUSPENDIDA),
     "reanudacion": (REANUDACION, Practica.Estado.EN_CURSO),
+    "cancelacion": (CANCELACION, Practica.Estado.CANCELADA),
 }
 CAMPOS_RESPUESTA = {"id", "estado", "estado_display"}
 CAMPOS_MUTABLES = {"estado", "motivo_suspension", "motivo_cancelacion"}
@@ -327,26 +330,52 @@ class TransicionesExitoTests(TransicionesFixturesMixin, TestCase):
             self.coordinador,
         )
 
+    def test_cancelar_registra_su_motivo_y_conserva_el_de_suspension(self):
+        antes = self.instantanea()
+
+        respuesta = self.publicar(
+            self.coordinador,
+            "cancelacion",
+            self.suspendida,
+            cuerpo={"motivo": "  Abandono de la práctica.  "},
+        )
+
+        self.assertExito(respuesta, self.suspendida, Practica.Estado.CANCELADA)
+        self.assertEfectos(
+            antes,
+            self.suspendida,
+            Practica.Estado.SUSPENDIDA,
+            Practica.Estado.CANCELADA,
+            "Abandono de la práctica.",
+            self.coordinador,
+            campo_motivo="motivo_cancelacion",
+        )
+        self.assertEqual(
+            Practica.objects.get(pk=self.suspendida.pk).motivo_suspension,
+            MOTIVO_SUSPENSION,
+        )
+
 
 class TransicionesMotivoTests(TransicionesFixturesMixin, TestCase):
-    """Suspender exige un motivo no vacío; nada se escribe."""
+    """Suspender y cancelar exigen un motivo no vacío; nada se escribe."""
 
-    def test_suspender_exige_motivo_no_vacio(self):
-        for cuerpo in ({}, {"motivo": ""}, {"motivo": " \t\n "}):
-            with self.subTest(cuerpo=cuerpo):
-                antes = self.instantanea()
-                self.assertRechazo(
-                    self.publicar(
-                        self.coordinador,
-                        "suspension",
-                        self.practica,
-                        cuerpo=cuerpo,
-                    ),
-                    400,
-                    "Datos inválidos.",
-                    {"motivo": [MENSAJE_MOTIVO]},
-                )
-                self.assertSinEscrituras(antes)
+    def test_suspender_y_cancelar_exigen_motivo_no_vacio(self):
+        for accion in ("suspension", "cancelacion"):
+            for cuerpo in ({}, {"motivo": ""}, {"motivo": " \t\n "}):
+                with self.subTest(accion=accion, cuerpo=cuerpo):
+                    antes = self.instantanea()
+                    self.assertRechazo(
+                        self.publicar(
+                            self.coordinador,
+                            accion,
+                            self.practica_valida(accion),
+                            cuerpo=cuerpo,
+                        ),
+                        400,
+                        "Datos inválidos.",
+                        {"motivo": [MENSAJE_MOTIVO]},
+                    )
+                    self.assertSinEscrituras(antes)
 
 
 class TransicionesCuerpoTests(TransicionesFixturesMixin, TestCase):
@@ -450,6 +479,18 @@ class TransicionesOrigenTests(TransicionesFixturesMixin, TestCase):
         for practica in practicas:
             with self.subTest(practica=practica.pk, estado=practica.estado):
                 self.assertOrigenInvalido("reanudacion", practica)
+
+    def test_la_cancelacion_exige_origen_suspendida(self):
+        practicas = (
+            self.asignada,
+            self.practica,
+            self.en_revision_final,
+            self.cerrada,
+            self.cancelada,
+        )
+        for practica in practicas:
+            with self.subTest(practica=practica.pk, estado=practica.estado):
+                self.assertOrigenInvalido("cancelacion", practica)
 
 
 class TransicionesAlcanceTests(TransicionesFixturesMixin, TestCase):
@@ -565,7 +606,7 @@ class TransicionesAlcanceTests(TransicionesFixturesMixin, TestCase):
 
 
 class TransicionesMetodoTests(TransicionesFixturesMixin, TestCase):
-    """Las dos rutas de acción solo aceptan ``POST``."""
+    """Las tres rutas de acción solo aceptan ``POST``."""
 
     def test_cada_ruta_solo_responde_a_post(self):
         antes = self.instantanea()
@@ -592,7 +633,7 @@ class TransicionesMetodoTests(TransicionesFixturesMixin, TestCase):
 
 
 class TransicionesSchemaTests(TransicionesFixturesMixin, TestCase):
-    """El contrato OpenAPI publica las dos rutas POST, su DTO y sus errores."""
+    """El contrato OpenAPI publica las tres rutas POST, su DTO y sus errores."""
 
     @override_settings(DEBUG=True)
     def test_las_tres_rutas_publican_solo_post_y_su_contrato(self):
