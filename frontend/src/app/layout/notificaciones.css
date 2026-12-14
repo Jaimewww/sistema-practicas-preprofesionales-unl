@@ -1,0 +1,153 @@
+:host {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* Mismo botón de ícono de la barra superior, ahora con el panel anclado debajo. */
+.campana {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-marino);
+  background: var(--color-crema-2);
+  border: 0;
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.campana svg {
+  width: 22px;
+  height: 22px;
+}
+
+.campana b {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 12px;
+  color: #fff;
+  background: #a63d00;
+  border-radius: 999px;
+}
+
+.panel {
+  position: absolute;
+  top: calc(100% + var(--espacio-2));
+  right: 0;
+  z-index: 60;
+  display: grid;
+  gap: var(--espacio-2);
+  width: min(22rem, calc(100vw - 2 * var(--espacio-4)));
+  max-height: min(60vh, 28rem);
+  padding: var(--espacio-3);
+  overflow: auto;
+  text-align: left;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra);
+}
+
+.panel__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--color-marino);
+}
+
+.panel__cerrar {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--color-marino);
+  background: var(--color-crema-2);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.panel__cargando,
+.panel__vacio,
+.panel__demo {
+  color: var(--color-texto-suave);
+}
+
+.panel__conteo {
+  font-weight: 600;
+  color: var(--color-marino);
+}
+
+.panel__lista {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alerta {
+  display: grid;
+  gap: 2px;
+  padding: var(--espacio-2);
+  border-top: 1px solid var(--color-borde);
+}
+
+.alerta:first-child {
+  border-top: 0;
+}
+
+.alerta__tipo {
+  color: var(--color-marino);
+}
+
+.alerta__practica,
+.alerta__fecha {
+  font-size: 13px;
+  color: var(--color-texto-suave);
+}
+
+.panel__reintentar {
+  justify-self: start;
+  margin-top: var(--espacio-1);
+  padding: 6px var(--espacio-3);
+  font: inherit;
+  color: #fff;
+  background: var(--color-marino);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* En pantallas angostas el panel ocupa el ancho disponible y no se recorta. */
+@media (max-width: 520px) {
+  .panel {
+    position: fixed;
+    top: auto;
+    right: var(--espacio-3);
+    bottom: var(--espacio-3);
+    left: var(--espacio-3);
+    width: auto;
+    max-height: 60vh;
+  }
+}

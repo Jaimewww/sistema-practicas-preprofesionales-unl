@@ -58,12 +58,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
       </button>
       <h1>Sistema de Información Académico, Administrativo y Financiero</h1>
-      <button type="button" class="icono campana" [attr.aria-label]="notificaciones() ? 'Notificaciones: ' + notificaciones() + ' nuevas' : 'Notificaciones'">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z" /><path d="M10 21a2 2 0 0 0 4 0" /></svg>
-        @if (notificaciones() > 0) {
-          <b aria-hidden="true">{{ notificaciones() }}</b>
-        }
-      </button>
+      <app-notificaciones [modoDemo]="demo" [cantidadDemo]="notificaciones()" />
       <div class="usuario">
         <button type="button" class="usuario__boton" [attr.aria-label]="'Menú de usuario: ' + persona().nombre" aria-haspopup="true" [attr.aria-expanded]="usuarioAbierto()" (click)="usuarioAbierto.set(!usuarioAbierto())">
           <span class="avatar" aria-hidden="true">{{ persona().siglas }}</span>

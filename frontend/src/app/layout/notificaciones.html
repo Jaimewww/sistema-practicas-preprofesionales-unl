@@ -1,0 +1,53 @@
+<button
+  type="button"
+  class="campana"
+  [attr.aria-label]="etiquetaBoton()"
+  [attr.aria-expanded]="abierto()"
+  aria-controls="panel-notificaciones"
+  (click)="alternar()"
+>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l2 2H4z" /><path d="M10 21a2 2 0 0 0 4 0" /></svg>
+  @if (insignia() > 0) {
+    <b aria-hidden="true">{{ insignia() }}</b>
+  }
+</button>
+
+@if (abierto()) {
+  <section id="panel-notificaciones" class="panel" role="region" aria-label="Notificaciones">
+    <header class="panel__cabecera">
+      <h2>Notificaciones</h2>
+      <button type="button" class="panel__cerrar" aria-label="Cerrar notificaciones" (click)="cerrar()">×</button>
+    </header>
+
+    @if (modoDemo()) {
+      <p class="panel__demo">Demostración: con la sesión iniciada se cargan aquí las alertas activas reales.</p>
+    } @else {
+      @switch (tipo()) {
+        @case ('vacio') {
+          <p class="panel__vacio">No hay alertas activas.</p>
+        }
+        @case ('error') {
+          <div class="panel__error" role="alert">
+            <p>{{ mensaje() }}</p>
+            <button type="button" class="panel__reintentar" (click)="cargar()">Reintentar</button>
+          </div>
+        }
+        @case ('exito') {
+          <p class="panel__conteo">{{ resumen() }}</p>
+          <ul class="panel__lista">
+            @for (alerta of alertas(); track alerta.id) {
+              <li class="alerta">
+                <b class="alerta__tipo">{{ etiquetaTipo(alerta.tipo) }}</b>
+                <span class="alerta__practica">Práctica n.º {{ alerta.practica_id }}</span>
+                <time class="alerta__fecha" [attr.datetime]="alerta.fecha">&ngsp;{{ alerta.fecha }}</time>
+              </li>
+            }
+          </ul>
+        }
+        @default {
+          <p class="panel__cargando" role="status">Cargando…</p>
+        }
+      }
+    }
+  </section>
+}
