@@ -51,13 +51,19 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
-from apps.actividades.models import InformeEstudiante
+from apps.actividades.models import (
+    MAX_DESCRIPCION_INCUMPLIMIENTO,
+    InformeEstudiante,
+)
 from apps.actividades.services import (
     MENSAJE_ESTUDIANTE_INFORME,
     MENSAJE_INFORME_DUPLICADO,
+    MENSAJE_INCUMPLIMIENTO_TERMINAL,
+    MENSAJE_TUTOR_ENTIDAD_INCUMPLIMIENTO,
     MENSAJE_TUTOR_ENTIDAD_INFORME,
     presentar_informe_final,
     registrar_informe_externo,
+    reportar_incumplimiento,
     ultima_devolucion_informe_estudiante,
 )
 from apps.practicas.models import AsignacionTutor, Practica
@@ -608,6 +614,120 @@ class InformeExternoView(SinFilaEs401, APIView):
         except DjangoValidationError as error:
             _traducir_informe(error)
         return Response(InformeFinalSerializer(informe).data)
+
+
+class IncumplimientoEntradaSerializer(serializers.Serializer):
+    """Entrada JSON del reporte de incumplimiento: la descripción obligatoria.
+
+    El texto en blanco y el ausente se rechazan con el mensaje de HU-12; el tope
+    de longitud lo repite el modelo dentro de ``full_clean()``.
+    """
+
+    descripcion = serializers.CharField(
+        max_length=MAX_DESCRIPCION_INCUMPLIMIENTO,
+        error_messages={
+            "required": "Describa el incumplimiento.",
+            "blank": "Describa el incumplimiento.",
+            "null": "Describa el incumplimiento.",
+        },
+    )
+
+
+class IncumplimientoSerializer(serializers.Serializer):
+    """Proyección del incumplimiento reportado: la fila persistida."""
+
+    id = serializers.IntegerField(read_only=True)
+    practica_id = serializers.IntegerField(read_only=True)
+    tutor_entidad_id = serializers.IntegerField(read_only=True)
+    descripcion = serializers.CharField(read_only=True)
+    fecha = serializers.DateTimeField(read_only=True)
+
+
+class IncumplimientoPracticaTerminal(APIException):
+    """La práctica está cerrada o cancelada: el reporte es 409."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = MENSAJE_INCUMPLIMIENTO_TERMINAL
+    default_code = "practica_terminal"
+
+
+CLAVES_DEL_INCUMPLIMIENTO = frozenset({"practica", "autor", "estado", "descripcion"})
+
+
+def _traducir_incumplimiento(error) -> NoReturn:
+    """Traduce el ``ValidationError`` del dominio por claves, nunca por su texto."""
+    mensajes = error.message_dict
+    if set(mensajes) - CLAVES_DEL_INCUMPLIMIENTO:
+        raise InformeSinTraduccion() from None
+    if "practica" in mensajes:
+        raise NotFound(mensajes["practica"][0]) from None
+    if "autor" in mensajes:
+        raise PermissionDenied(mensajes["autor"][0]) from None
+    if "estado" in mensajes:
+        raise IncumplimientoPracticaTerminal(mensajes["estado"][0]) from None
+    raise serializers.ValidationError(mensajes) from None
+
+
+class IncumplimientoView(SinFilaEs401, APIView):
+    """``POST /api/v1/practicas/{id}/incumplimientos/``: reporte de RF-18 (HU-12).
+
+    Igual que el informe externo, el rol ``tutor_entidad`` se comprueba antes de
+    buscar la fila y la práctica se lee sin acotar por alcance: la ajena es 403 y
+    la inexistente 404. Al persistir el reporte el servicio deja la alerta del
+    tutor académico asignado (``GET /api/v1/alertas/``).
+    """
+
+    permission_classes = (
+        rol_requerido(
+            Usuario.Rol.TUTOR_ENTIDAD,
+            mensaje=MENSAJE_TUTOR_ENTIDAD_INCUMPLIMIENTO,
+        ),
+    )
+
+    @extend_schema(
+        summary="Reportar un incumplimiento del practicante a cargo",
+        request=IncumplimientoEntradaSerializer,
+        responses={
+            200: IncumplimientoSerializer,
+            400: OpenApiResponse(
+                description="Descripción ausente, en blanco o de más de 2000 caracteres."
+            ),
+            401: OpenApiResponse(
+                description="Sin actor autenticado (`no_autenticado`)."
+            ),
+            403: OpenApiResponse(
+                description=(
+                    "El actor no es tutor de entidad (`permiso_denegado`), o no es "
+                    "el tutor de entidad de esa práctica laboral."
+                )
+            ),
+            404: OpenApiResponse(
+                description="La práctica no existe (`no_encontrado`)."
+            ),
+            409: OpenApiResponse(
+                description="La práctica está cerrada o cancelada (`practica_terminal`)."
+            ),
+        },
+    )
+    def post(self, request, practica_id):
+        practica = Practica.objects.filter(pk=practica_id).first()
+        if practica is None:
+            raise NotFound()
+        entrada = cast(
+            IncumplimientoEntradaSerializer,
+            IncumplimientoEntradaSerializer(data=request.data),
+        )
+        entrada.is_valid(raise_exception=True)
+        datos = cast("dict[str, Any]", entrada.validated_data)
+        try:
+            incumplimiento = reportar_incumplimiento(
+                practica=practica,
+                autor=request.user,
+                descripcion=datos["descripcion"],
+            )
+        except DjangoValidationError as error:
+            _traducir_incumplimiento(error)
+        return Response(IncumplimientoSerializer(incumplimiento).data)
 
 
 class InformeFinalEstudianteEntradaSerializer(serializers.Serializer):

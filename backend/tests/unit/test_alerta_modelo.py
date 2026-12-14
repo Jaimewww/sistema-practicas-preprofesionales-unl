@@ -1,6 +1,6 @@
 """Tests del modelo Alerta (T042, HU-06, CU-03).
 
-Cubren el contrato de datos: práctica obligatoria, exactamente los tres tipos
+Cubren el contrato de datos: práctica obligatoria, exactamente los cuatro tipos
 declarados, fecha automática, ``atendida`` falsa por defecto, destinatarios
 derivados del tipo según HU-06 y unicidad condicional de la causa activa en la
 base.
@@ -23,7 +23,12 @@ MENSAJE_ACTIVA_DUPLICADA = (
     "Ya existe una alerta activa de este tipo para la práctica; "
     "no se genera otra hasta que la vigente se marque como atendida."
 )
-TIPOS_DEL_CONTRATO = {"reporte_no_enviado", "revision_pendiente", "rezago"}
+TIPOS_DEL_CONTRATO = {
+    "reporte_no_enviado",
+    "revision_pendiente",
+    "rezago",
+    "incumplimiento",
+}
 ROLES_ESTUDIANTE_TUTOR_COORDINADOR = (
     Usuario.Rol.ESTUDIANTE,
     Usuario.Rol.TUTOR_ACADEMICO,
@@ -86,9 +91,9 @@ class AlertaFixturesMixin:
 class AlertaCamposTests(AlertaFixturesMixin, TestCase):
     """Práctica obligatoria, tres tipos exactos, fecha automática y no atendida."""
 
-    def test_declara_exactamente_los_tres_tipos_del_contrato(self):
+    def test_declara_exactamente_los_cuatro_tipos_del_contrato(self):
         self.assertEqual(set(Alerta.Tipo.values), TIPOS_DEL_CONTRATO)
-        self.assertEqual(len(Alerta.Tipo.choices), 3)
+        self.assertEqual(len(Alerta.Tipo.choices), 4)
 
     def test_practica_y_tipo_son_obligatorios_y_no_guardan_nada(self):
         for campo in ("practica", "tipo"):
@@ -107,7 +112,7 @@ class AlertaCamposTests(AlertaFixturesMixin, TestCase):
         self.assertEqual(Alerta.objects.count(), 0)
 
     def test_tipo_fuera_del_contrato_se_rechaza(self):
-        for tipo in ("incumplimiento", "", "reporte_enviado"):
+        for tipo in ("incumplimiento_reportado", "", "reporte_enviado"):
             with self.subTest(tipo=tipo):
                 invalida = Alerta(practica=self.practica, tipo=tipo)
                 with self.assertRaises(ValidationError) as error:
@@ -139,6 +144,7 @@ class AlertaDestinatariosTests(AlertaFixturesMixin, TestCase):
                 Alerta.Tipo.REPORTE_NO_ENVIADO: ROLES_ESTUDIANTE_TUTOR_COORDINADOR,
                 Alerta.Tipo.REVISION_PENDIENTE: (Usuario.Rol.TUTOR_ACADEMICO,),
                 Alerta.Tipo.REZAGO: ROLES_ESTUDIANTE_TUTOR_COORDINADOR,
+                Alerta.Tipo.INCUMPLIMIENTO: (Usuario.Rol.TUTOR_ACADEMICO,),
             },
         )
 
@@ -147,6 +153,7 @@ class AlertaDestinatariosTests(AlertaFixturesMixin, TestCase):
             Alerta.Tipo.REPORTE_NO_ENVIADO: ROLES_ESTUDIANTE_TUTOR_COORDINADOR,
             Alerta.Tipo.REVISION_PENDIENTE: (Usuario.Rol.TUTOR_ACADEMICO,),
             Alerta.Tipo.REZAGO: ROLES_ESTUDIANTE_TUTOR_COORDINADOR,
+            Alerta.Tipo.INCUMPLIMIENTO: (Usuario.Rol.TUTOR_ACADEMICO,),
         }
         for tipo, esperados in casos.items():
             with self.subTest(tipo=tipo):
@@ -191,7 +198,7 @@ class AlertaCausaActivaUnicaTests(AlertaFixturesMixin, TestCase):
             self.crear_cruda(tipo=cast(Alerta.Tipo, tipo))
 
         self.assertEqual(
-            Alerta.objects.filter(practica=self.practica, atendida=False).count(), 3
+            Alerta.objects.filter(practica=self.practica, atendida=False).count(), 4
         )
 
     def test_practicas_distintas_admiten_la_misma_causa_activa(self):

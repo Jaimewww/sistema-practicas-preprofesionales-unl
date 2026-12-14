@@ -41,6 +41,7 @@ Cierre del incremento backend de la Sumativa 1: dos cadenas de PRs mergeadas (Ja
 
 ### Agregado
 
+- RF-07/RF-18: `POST /api/v1/practicas/<id>/incumplimientos/` persiste el incumplimiento que reporta el tutor de entidad y genera la alerta `incumplimiento` del tutor académico asignado, consultable en `GET /api/v1/alertas/` (#203).
 - `entregables/acd2-requisitos-http.pdf` (ACD 2) con su fuente y generador en `entregables/fuentes/`, y la captura HTTP real `evidencias/http-health-curl.txt`.
 - `docs/fuentes/reglamento-practicas-unl.md` con el compendio del reglamento sobre prácticas preprofesionales.
 - `docs/guia-requisitos.md` y su versión `docs/guia-requisitos.pdf`: guía requisito por requisito con su porqué, base normativa, prueba y matriz de trazabilidad.

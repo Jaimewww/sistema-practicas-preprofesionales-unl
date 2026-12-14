@@ -296,8 +296,27 @@ Orden de comprobación; la primera que falla responde y un rechazo no escribe na
 | `POST /api/v1/informes-estudiante/<id>/validar/` y `/devolver/` | El tutor académico decide el informe visible en su cola `GET /api/v1/pendientes/` con clave `informe-<id>`. |
 | `POST /api/v1/reportes/<id>/confirmacion/` | Sin cuerpo. El tutor de entidad confirma un reporte de su práctica laboral; `200` con `{id, reporte_id, tutor_entidad_id, fecha}`. Un duplicado responde `409 confirmacion_duplicada`; el estado del reporte no cambia. |
 | `POST /api/v1/practicas/<id>/informe-externo/` | El tutor de entidad registra el informe externo laboral. No hay `GET`; el informe comunitario sigue pendiente de P-01. |
+| `POST /api/v1/practicas/<id>/incumplimientos/` | El tutor de entidad reporta un incumplimiento de su practicante (RF-18, C-14); ver §5.7. |
 
 Para mostrar pendientes de confirmación, se leen los reportes de las prácticas visibles y se filtra por `confirmacion: null`. No se usa el `POST` para averiguar si ya estaban confirmados.
+
+### 5.7 Incumplimientos reportados y alertas (RF-07, RF-18)
+
+**`POST /api/v1/practicas/<id>/incumplimientos/`** — JWT con rol `tutor_entidad`, JSON `{"descripcion": "<texto>"}`. Persiste el reporte con su autor y su fecha y, en la misma transacción, deja una alerta `incumplimiento` para el tutor académico asignado. No cambia el estado de la práctica.
+
+`200` con `{id, practica_id, tutor_entidad_id, descripcion, fecha}`. La `descripcion` se recorta de espacios laterales; es obligatoria y admite hasta 2000 caracteres. Un segundo reporte sobre la misma práctica se conserva y reutiliza la alerta activa; si la alerta se marcó como atendida, el nuevo reporte crea otra.
+
+| # | Estado | Código | Causa |
+|---|---|---|---|
+| 1 | `400` | — | `descripcion` ausente, en blanco, nula o de más de 2000 caracteres: `errors: {"descripcion": ["Describa el incumplimiento."]}` |
+| 2 | `401` | `no_autenticado` | Sin JWT |
+| 3 | `403` | `permiso_denegado` | El actor no es tutor de entidad, o no es el tutor de entidad de esa práctica laboral |
+| 4 | `404` | `no_encontrado` | La práctica no existe |
+| 5 | `409` | `practica_terminal` | La práctica está cerrada o cancelada |
+
+Un rechazo no crea reporte ni alerta.
+
+**`GET /api/v1/alertas/`** — la alerta nueva llega con `tipo: "incumplimiento"` y la forma de siempre `{id, tipo, practica_id, fecha}`. Su único destinatario es el rol `tutor_academico`, y solo lo ven los tutores con asignación vigente (`hasta` vacía) a esa práctica: un tutor sin asignación, con la asignación cerrada o asignado a otra práctica recibe una lista sin ella. Estudiante, coordinador y tutor de entidad no la reciben.
 
 ## 6. Validaciones implementadas (Ivett, #60)
 

@@ -81,13 +81,15 @@ el modelo.
 | Campo | Tipo | Regla |
 | --- | --- | --- |
 | `practica` | FK a `Practica` | Obligatorio; `on_delete=PROTECT`, como las demás referencias a una práctica en el sistema |
-| `tipo` | `CharField(choices)` | Exactamente los tres tipos del data-model |
+| `tipo` | `CharField(choices)` | Exactamente los cuatro tipos del data-model |
 | `fecha` | `DateField(auto_now_add)` | Django la asigna al crear la fila; un valor manual se ignora |
 | `atendida` | `BooleanField(default=False)` | Nace falsa; el flujo de resolución no está en esta unidad |
 
-Tipos declarados: `reporte_no_enviado`, `revision_pendiente` y `rezago`.
-RF-18 (incumplimiento reportado por el tutor de entidad) **no** es una causa de
-alerta aquí, y el campo no admite otros valores en `full_clean()`.
+Tipos declarados: `reporte_no_enviado`, `revision_pendiente`, `rezago` e
+`incumplimiento`. Este último es RF-18: lo genera
+`apps.actividades.services.reportar_incumplimiento` cuando el tutor de entidad
+reporta un incumplimiento, y su único destinatario es el tutor académico
+asignado. El campo no admite otros valores en `full_clean()`.
 
 ### Causa activa única (CU-03, 4b)
 
