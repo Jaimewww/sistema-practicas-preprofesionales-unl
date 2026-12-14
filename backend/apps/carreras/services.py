@@ -1,10 +1,12 @@
-"""Servicio de escritura de la configuración por carrera (RF-12, C-17, D1-D4).
+"""Servicios de la configuración por carrera (RF-12, C-17, S4, D1-D4).
 
-Mecanismo interno de ``ConfiguracionCarrera``: upsert de **una** modalidad por
-llamada sobre la fila ``(carrera, modalidad, vigente_desde)`` (D1/D3), con el
-historial intacto —otra fecha agrega una fila nueva, nunca reescribe la anterior
-(D2)— y sin tocar ninguna ``Practica``: las horas ya copiadas al asignar no
-cambian y solo las asignaciones nuevas leen la configuración nueva (S6/S7, D4).
+Dos operaciones sobre ``ConfiguracionCarrera``. La **escritura** es el upsert de
+**una** modalidad por llamada sobre la fila ``(carrera, modalidad,
+vigente_desde)`` (D1/D3), con el historial intacto —otra fecha agrega una fila
+nueva, nunca reescribe la anterior (D2)— y sin tocar ninguna ``Practica``: las
+horas ya copiadas al asignar no cambian y solo las asignaciones nuevas leen la
+configuración nueva (S6/S7, D4). La **lectura** (``configuraciones_vigentes``)
+expone lo persistido por modalidad sin crear ni modificar nada (S4).
 
 D3 revisada: la idempotencia la da este servicio, **no** una ``UniqueConstraint``
 (el modelo solo conserva las dos ``CheckConstraint``). Buscar-y-actualizar bajo
@@ -19,6 +21,7 @@ solo el coordinador activo **de esa carrera** escribe. Un autor sin permiso lanz
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.utils import timezone
 
 from apps.carreras.models import ConfiguracionCarrera
 from apps.usuarios.models import Usuario
@@ -54,6 +57,45 @@ def _exigir_coordinador_de_carrera(
         and fila.carrera_id == carrera.pk
     ):
         raise ValidationError({"autor": [mensaje]})
+
+
+def _configuracion_vigente(carrera, modalidad, hoy):
+    """Fila más reciente no posterior a ``hoy``; el mayor ``pk`` desempata.
+
+    Es el mismo lookup que ya fijan la asignación de la práctica y los servicios
+    de alertas (``-vigente_desde, -pk``): una configuración futura no rige y dos
+    filas del mismo día eligen la última guardada.
+    """
+    return (
+        ConfiguracionCarrera.objects.filter(
+            carrera=carrera, modalidad=modalidad, vigente_desde__lte=hoy
+        )
+        .order_by("-vigente_desde", "-pk")
+        .first()
+    )
+
+
+def configuraciones_vigentes(*, carrera, actor):
+    """Configuración vigente de cada modalidad de ``carrera``, sin escribir nada.
+
+    Lectura de RF-12 (S4): devuelve, en el orden de
+    ``ConfiguracionCarrera.Modalidad`` (``laboral``, ``comunitaria``), un par
+    ``(modalidad, fila)`` por modalidad, con ``None`` cuando esa modalidad aún no
+    tiene configuración. La fila vigente es la de mayor ``vigente_desde`` no
+    posterior a la fecha local; el mayor ``pk`` desempata.
+
+    El alcance es el mismo del ``PUT`` y lo decide la fila guardada del actor:
+    solo el coordinador activo de esa carrera lee; cualquier otro recibe
+    ``ValidationError`` en la clave ``autor`` —el 403 del adaptador—. No llama a
+    ``save()`` ni a ``full_clean()``: leer no crea la fila que el ``PUT`` sí
+    escribe.
+    """
+    _exigir_coordinador_de_carrera(carrera, actor)
+    hoy = timezone.localdate()
+    return [
+        (modalidad, _configuracion_vigente(carrera, modalidad, hoy))
+        for modalidad in ConfiguracionCarrera.Modalidad.values
+    ]
 
 
 def guardar_configuracion(*, carrera, autor, datos):

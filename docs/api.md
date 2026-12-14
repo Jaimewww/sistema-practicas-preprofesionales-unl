@@ -130,7 +130,8 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 
 ### 4.2 Configuración de carrera y transiciones de coordinación (RF-12, RF-13)
 
-- **RF-12 (C-17):** `PUT /api/v1/carreras/<codigo>/configuracion/` guarda la configuración por modalidad. Solo puede guardarla un coordinador de esa carrera. La ruta publica `PUT`, no `GET`: la lectura para precargar el formulario queda pendiente.
+- **RF-12 (C-17):** `PUT /api/v1/carreras/<codigo>/configuracion/` guarda una modalidad. `GET` en la misma ruta lee, sin escribir, la configuración vigente de cada modalidad. Ambas operaciones requieren JWT y están limitadas al coordinador de esa carrera.
+- **Lectura:** `200` con `data` en orden `laboral`, `comunitaria`. Cada elemento contiene `modalidad` y `configuracion`: la misma fila que devuelve `PUT`, o `null` si no hay una vigente. Se ignoran filas con vigencia futura y, si coinciden las fechas, gana el mayor `id`. Sin JWT: `401`; rol o carrera ajenos: `403`; código de carrera inexistente: `404`. Conectar el formulario Angular queda fuera de este aporte.
 - **RF-13 (C-15):** `POST /api/v1/practicas/<id>/suspension/` (en curso → suspendida), `/reanudacion/` (suspendida → en curso) y `/cancelacion/` (suspendida → cancelada). Solo el coordinador activo de la carrera puede ejecutarlas. No exponen el cierre de RF-09.
 - **Cuerpo y respuesta:** `motivo` no vacío para suspender y cancelar; opcional al reanudar. `200` con `id`, `estado` y `estado_display`; una transición correcta registra su autor y motivo en el historial. `400` para cuerpo o motivo inválidos, `401` sin JWT, `403` para rol ajeno, `404` para práctica inexistente o fuera de la carrera y `409` si el estado no permite la acción. Los rechazos no cambian la práctica ni su historial.
 

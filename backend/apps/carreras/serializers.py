@@ -9,7 +9,9 @@ en el campo correcto: ``horas_requeridas`` > 0, ``umbral_rezago`` en 0–100 y
 plazos sin valores negativos.
 
 Salida: la fila guardada con el código de su carrera (``carrera``), la modalidad,
-los cuatro números y ``vigente_desde``.
+los cuatro números y ``vigente_desde``. La lectura (``GET``) reutiliza ese mismo
+DTO dentro de una entrada por modalidad y lo deja en ``null`` cuando la
+modalidad aún no tiene configuración vigente (S4).
 """
 
 from collections.abc import Mapping
@@ -136,3 +138,18 @@ class ConfiguracionCarreraSerializer(serializers.Serializer):
     def get_carrera(self, configuracion) -> str:
         """El ``codigo`` de la carrera, que es la clave de la ruta y del contrato."""
         return configuracion.carrera.codigo
+
+
+class ConfiguracionCarreraLecturaSerializer(serializers.Serializer):
+    """Una modalidad y su configuración vigente: el DTO del ``PUT`` o ``null``.
+
+    El ``GET`` responde siempre las dos modalidades del modelo, en su orden, para
+    que el cliente no tenga que distinguir «falta la entrada» de «aún no hay
+    configuración»: la modalidad sin fila vigente llega con ``configuracion`` en
+    ``null`` y no se inventa ningún valor (S4).
+    """
+
+    modalidad = serializers.ChoiceField(
+        choices=ConfiguracionCarrera.Modalidad.choices, read_only=True
+    )
+    configuracion = ConfiguracionCarreraSerializer(read_only=True, allow_null=True)
