@@ -1,28 +1,37 @@
-"""Endpoint de configuración por carrera (RF-12, C-17, D1-D5).
+"""Endpoint de configuración por carrera (RF-12, C-17, S4, D1-D5).
 
 ``PUT /api/v1/carreras/{codigo}/configuracion/`` es el adaptador HTTP fino de
 ``guardar_configuracion``: no añade reglas de negocio, solo lee el cuerpo
 estricto, busca la carrera por ``codigo`` y traduce el ``ValidationError`` del
 dominio por claves (``autor`` es el 403 del coordinador de otra carrera).
-El actor es siempre el usuario autenticado del servidor; el cuerpo no puede
-elegir la carrera, la fila ni el autor.
+``GET`` en la misma ruta es el adaptador de ``configuraciones_vigentes`` (S4):
+lee lo persistido por modalidad con el mismo permiso, el mismo 404 y el mismo
+alcance, y no escribe nada. El actor es siempre el usuario autenticado del
+servidor; el cuerpo no puede elegir la carrera, la fila ni el autor.
 
 Orden de los rechazos: primero el rol —``rol_requerido`` corre en ``initial()``,
 antes de la carrera y del cuerpo—, después el 404 de un código inexistente y por
-último el 400 de la entrada. El alcance de carrera (otro coordinador) lo decide
-el servicio contra la fila guardada del actor, así que responde 403 (D5).
+último el 400 de la entrada (o el 403 de alcance en el ``GET``). El alcance de
+carrera (otro coordinador) lo decide el servicio contra la fila guardada del
+actor, así que responde 403 (D5).
 
-No hay ``DELETE`` ni ``GET``: C-17 solo escribe y la lectura de la configuración
-vigente la hacen los servicios de alertas (RF-07).
+No hay ``DELETE``: C-17 escribe y S4 lee; la lectura de la configuración vigente
+para asignar y alertar sigue en sus propios servicios, con el mismo lookup
+``-vigente_desde, -pk``.
 """
 
 from collections.abc import Callable
 from typing import NoReturn, cast
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.fields import BooleanField, CharField, DictField
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
@@ -30,10 +39,12 @@ from rest_framework.views import APIView
 from apps.carreras.models import Carrera
 from apps.carreras.serializers import (
     ConfiguracionCarreraEntradaSerializer,
+    ConfiguracionCarreraLecturaSerializer,
     ConfiguracionCarreraSerializer,
 )
 from apps.carreras.services import (
     MENSAJE_COORDINADOR_CONFIGURACION,
+    configuraciones_vigentes,
     guardar_configuracion,
 )
 from apps.seguridad.permissions import SinFilaEs401, rol_requerido
@@ -86,13 +97,13 @@ def _traducir_configuracion(error) -> NoReturn:
 
 
 class ConfiguracionCarreraView(SinFilaEs401, APIView):
-    """``PUT /api/v1/carreras/{codigo}/configuracion/``: configuración (C-17).
+    """``GET``/``PUT /api/v1/carreras/{codigo}/configuracion/`` (C-17, S4).
 
     El rol ``coordinador`` se comprueba en ``initial()``, antes de la carrera y
     del cuerpo, así que un rol ajeno recibe 403 aunque el código no exista. La
     carrera se busca por ``codigo`` sin acotar por el actor: el 404 es el mismo
     para una inexistente, y el alcance por carrera lo decide el servicio con la
-    fila guardada del actor (403, D5).
+    fila guardada del actor (403, D5), también en la lectura.
     """
 
     permission_classes = (
@@ -162,3 +173,45 @@ class ConfiguracionCarreraView(SinFilaEs401, APIView):
         except DjangoValidationError as error:
             _traducir_configuracion(error)
         return Response(ConfiguracionCarreraSerializer(configuracion).data)
+
+    @extend_schema(
+        summary="Leer la configuración vigente de una carrera por modalidad",
+        responses={
+            200: inline_serializer(
+                "ConfiguracionCarreraLecturaEnvelope",
+                fields={
+                    "success": BooleanField(),
+                    "message": CharField(),
+                    "data": ConfiguracionCarreraLecturaSerializer(many=True),
+                    "errors": DictField(allow_null=True),
+                    "meta": DictField(),
+                },
+            ),
+            401: OpenApiResponse(
+                description="Sin actor autenticado o cuenta inactiva (`no_autenticado`)."
+            ),
+            403: OpenApiResponse(
+                description=(
+                    "El actor no es coordinador o es coordinador de otra carrera "
+                    "(`permiso_denegado`)."
+                )
+            ),
+            404: OpenApiResponse(
+                description="No hay una carrera con ese código (`no_encontrado`)."
+            ),
+        },
+    )
+    def get(self, request, codigo):
+        """Configuración vigente de cada modalidad, sin crear ni modificar filas."""
+        carrera = Carrera.objects.filter(codigo=codigo).first()
+        if carrera is None:
+            raise NotFound()
+        try:
+            vigentes = configuraciones_vigentes(carrera=carrera, actor=request.user)
+        except DjangoValidationError as error:
+            _traducir_configuracion(error)
+        entradas = [
+            {"modalidad": modalidad, "configuracion": configuracion}
+            for modalidad, configuracion in vigentes
+        ]
+        return Response(ConfiguracionCarreraLecturaSerializer(entradas, many=True).data)
