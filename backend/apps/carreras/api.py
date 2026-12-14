@@ -24,9 +24,14 @@ from collections.abc import Callable
 from typing import NoReturn, cast
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import (
+    OpenApiResponse,
+    extend_schema,
+    inline_serializer,
+)
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.fields import BooleanField, CharField, DictField
 from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
@@ -169,6 +174,33 @@ class ConfiguracionCarreraView(SinFilaEs401, APIView):
             _traducir_configuracion(error)
         return Response(ConfiguracionCarreraSerializer(configuracion).data)
 
+    @extend_schema(
+        summary="Leer la configuración vigente de una carrera por modalidad",
+        responses={
+            200: inline_serializer(
+                "ConfiguracionCarreraLecturaEnvelope",
+                fields={
+                    "success": BooleanField(),
+                    "message": CharField(),
+                    "data": ConfiguracionCarreraLecturaSerializer(many=True),
+                    "errors": DictField(allow_null=True),
+                    "meta": DictField(),
+                },
+            ),
+            401: OpenApiResponse(
+                description="Sin actor autenticado o cuenta inactiva (`no_autenticado`)."
+            ),
+            403: OpenApiResponse(
+                description=(
+                    "El actor no es coordinador o es coordinador de otra carrera "
+                    "(`permiso_denegado`)."
+                )
+            ),
+            404: OpenApiResponse(
+                description="No hay una carrera con ese código (`no_encontrado`)."
+            ),
+        },
+    )
     def get(self, request, codigo):
         """Configuración vigente de cada modalidad, sin crear ni modificar filas."""
         carrera = Carrera.objects.filter(codigo=codigo).first()
