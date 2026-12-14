@@ -4,10 +4,9 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { avanceDe, PERIODO, UMBRAL_REZAGO } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import { aEstado, avanceTexto, claveAvance, descripcionPractica, textoPractica, tipoPractica } from './tutor-academico.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** T3 · Mis tutorados: las prácticas que tutoriza, con estado, horas y si van al día o rezagadas. */
 @Component({

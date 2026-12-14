@@ -4,10 +4,9 @@ import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { CARRERA, filtrarPracticas, PERIODO, PERIODO_ANTERIOR, avanceDe } from '../../core/demo';
 import type { Practica, ResultadoPractica, TipoPractica } from '../../core/demo';
-import { Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { DirectorApi } from './director.api';
 import { aEstado, detalleEntidad, textoResultado, textoTipo, tipoResultado } from './director.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** D1 · Cierres de mi carrera: lista de solo lectura con filtros por período, tipo, resultado y estudiante. */
 @Component({

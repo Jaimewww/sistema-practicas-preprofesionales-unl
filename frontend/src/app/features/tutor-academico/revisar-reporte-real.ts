@@ -5,11 +5,10 @@ import { formatoFecha } from '../../core/demo';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeParam, insigniaEstado, RUTA_PENDIENTES, type AvisoRevision } from './real.util';
 import { TutorAcademicoHttp, type AccionRevision, type EvidenciaReal, type ReporteDetalle } from './tutor-academico.http';
 import { DecisionReal } from './ui/decision-real';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** T2 real · revisar un reporte semanal del API (`?r=<id>`): validar o devolver con observación. */
 @Component({

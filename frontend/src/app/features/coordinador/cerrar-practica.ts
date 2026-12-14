@@ -1,13 +1,12 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { estadoDeError } from '../../core/errores';
 import { etiquetaEstadoPractica } from '../../core/demo';
 import { CoordinadorApi } from './coordinador.api';
 import type { DetallePractica } from './coordinador.model';
 import { componente, estadoPorPractica, nombrePropio, paramsPractica, tipoEstado } from './coordinador.util';
 import { type CasoCierre, datosDeCierre, MINIMO_EVALUACION, requisitos } from './cierre.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** C4 · Cerrar práctica: requisitos de RF-09; «Cerrar» queda deshabilitado mientras falte alguno. */
 @Component({

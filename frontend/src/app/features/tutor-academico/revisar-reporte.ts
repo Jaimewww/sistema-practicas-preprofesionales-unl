@@ -7,7 +7,7 @@ import { estadoPorParametro, rangoLargo, subtipoTexto } from './tutor-academico.
 import { DatosRevision } from './ui/datos-revision';
 import { DecisionRevision } from './ui/decision-revision';
 import { DocumentoRevision, type FilaDocumento } from './ui/documento-revision';
-import { EstadoPantalla } from './ui/estado-pantalla';
+import { EstadoPantalla } from '../../shared/ui';
 import { EstadosEjemplo, type EstadoEjemplo } from './ui/estados-ejemplo';
 import { SiguientePaso } from './ui/siguiente-paso';
 

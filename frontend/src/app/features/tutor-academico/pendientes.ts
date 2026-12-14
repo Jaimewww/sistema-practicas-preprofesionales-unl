@@ -4,11 +4,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { formatoFecha, PLAZO_REVISION_DIAS, TIPO_REVISION } from '../../core/demo';
 import type { TipoRevision } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import type { Pendiente } from './tutor-academico.model';
 import { aEstado, nombreCorto, practicaEnEntidad, rutaRevision } from './tutor-academico.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** T1 · Pendientes de revisión: la bandeja de planes, reportes e informes, del más antiguo al más nuevo. */
 @Component({

@@ -7,11 +7,10 @@ import { formatoFecha } from '../../core/demo';
 import type { Incumplimiento, Practica } from '../../core/demo';
 import { estadoDeError } from '../../core/errores';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Tarjeta } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import type { RegistroIncumplimiento } from './tutor-entidad.model';
 import { aEstado, idDeParametro, nombreCorto, subtipoTexto } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 const FALTA_DESCRIPCION = 'Describa el incumplimiento.';
 

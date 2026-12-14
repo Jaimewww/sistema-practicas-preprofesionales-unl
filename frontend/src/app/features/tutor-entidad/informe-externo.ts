@@ -7,11 +7,10 @@ import { formatoFecha } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { estadoDeError } from '../../core/errores';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Tarjeta } from '../../shared/ui';
 import { TutorEntidadApi } from './tutor-entidad.api';
 import type { RegistroInformeExterno } from './tutor-entidad.model';
 import { aEstado, errorDeArchivo, idDeParametro, MAXIMO_MB, subtipoTexto } from './tutor-entidad.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 interface ArchivoElegido {
   nombre: string;

@@ -1,4 +1,4 @@
-workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4 (C1 contexto, C2 contenedores, C3 componentes del backend). Los elementos con la etiqueta Planificado aún no están implementados: dependen de los issues #76 a #80, #85 y #86." {
+workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4 (C1 contexto, C2 contenedores, C3 componentes del backend y del frontend). Los elementos con la etiqueta Planificado aún no están implementados: dependen de los issues #76 a #80, #85 y #86." {
 
     !identifiers hierarchical
 
@@ -14,7 +14,17 @@ workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4
 
         sps = softwareSystem "Sistema de seguimiento de prácticas" "Da seguimiento y trazabilidad a una práctica ya asignada, desde el plan de actividades hasta el cierre, con horas validadas, alertas e historial inalterable." {
 
-            web = container "Prototipo web (plantillas)" "Pantallas server-rendered del prototipo (/prototipo/), solo con DEBUG=True. Consumen la misma fachada que la API." "Plantillas Django" "Existente,Navegador"
+            web = container "Prototipo web (plantillas)" "[TRANSITORIO] Pantallas server-rendered del prototipo (/prototipo/), solo con DEBUG=True. Consumen la misma fachada que la API. La interfaz vigente es la SPA Angular (2026-12-11, APE 7)." "Plantillas Django" "Existente,Navegador"
+
+            spa = container "Aplicación web (SPA Angular)" "Interfaz por rol en frontend/: consume /api/v1/ con JWT y el envelope del ADR 0012. Las reglas de negocio y la autorización efectiva quedan en el backend; el guard solo oculta navegación. Con useMock=true usa datos simulados." "Angular 22, TypeScript" "Existente,Navegador" {
+                rutas = component "Rutas y guard" "app.routes.ts: rutas lazy por rol bajo el shell; dashboard.guard.ts redirige a /login o al tablero del rol. Solo navegación: no autoriza." "Angular Router" "Existente"
+                clienteApi = component "Cliente API e interceptores" "core/api: ApiClient sobre apiBaseUrl, desenvuelve el envelope (envelope.ts), api-error.interceptor convierte fallos en ApiError y descarga.ts baja archivos." "HttpClient, RxJS" "Existente"
+                sesion = component "Sesión y autenticación" "core/auth: sesion.service guarda tokens y perfil; auth.interceptor agrega Authorization: Bearer y renueva el access una vez ante un 401." "Servicio Angular, interceptor" "Existente"
+                errores = component "Mapeo de errores y EstadoUi" "core/errores.ts traduce ApiError a mensaje y acción de la interfaz (sin detalles de 5xx); core/estado-ui.ts define inicial, cargando, éxito, vacío y error." "TypeScript" "Existente"
+                features = component "Features por rol" "features/<rol>/: páginas, *.routes.ts, *.model.ts, contrato abstracto *.api.ts con su adaptador *.http.ts y su *.mock.ts (datos de core/demo), y ui/ propios." "Componentes standalone" "Existente"
+                compartidos = component "Componentes compartidos (shared/ui)" "EstadoPantalla, Aviso, Vacio, Tarjeta, Kpi, KpiGrid, Insignia, BarraHoras, Contador, Pasos y Pestañas." "Componentes standalone" "Existente"
+                layout = component "Layout (shell)" "layout/: shell con menú por rol (menu-roles), pagina-banner con migas y mascota." "Componentes standalone" "Existente"
+            }
 
             api = container "API backend" "Expone /api/v1/ y /health/. Hoy: vistas Django con JsonResponse y datos sintéticos (apps/prototipo, apps/health). Objetivo: Django REST Framework sobre modelos persistentes." "Python, Django 5.2" "Existente" {
 
@@ -55,9 +65,16 @@ workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4
         coordinador -> sps.web "Consulta prácticas, recibe alertas y cierra" "HTTPS"
         director -> sps.web "Consulta cierres e historial" "HTTPS"
         secretaria -> sps.web "Legaliza anexos de cierre" "HTTPS"
+        estudiante -> sps.spa "Registra reportes y consulta horas y estado" "HTTPS"
+        tutorAcademico -> sps.spa "Valida o devuelve documentos de sus tutorados" "HTTPS"
+        tutorEntidad -> sps.spa "Confirma reportes y registra su informe" "HTTPS"
+        coordinador -> sps.spa "Consulta prácticas, recibe alertas y cierra" "HTTPS"
+        director -> sps.spa "Consulta cierres e historial" "HTTPS"
+        secretaria -> sps.spa "Legaliza anexos de cierre" "HTTPS"
 
         # Contenedores
         sps.web -> sps.api.pantallas "Renderiza pantallas" "Mismo proceso Django"
+        sps.spa -> sps.api "Consume /api/v1/ con JWT" "HTTPS/JSON"
         sps.swagger -> sps.api.openapi "Sirve el esquema y la interfaz" "HTTP" "Planificado"
         sps.portal -> sps.api "Documenta contrato, arquitectura y trazabilidad" "" "Planificado"
         sps.api -> siaaf "Futura integración con identificadores institucionales (cédula, código de carrera)" "Fuera de alcance" "FueraDeAlcance"
@@ -74,6 +91,19 @@ workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4
         sps.api.fachada -> sps.api.sampleData "Lee el catálogo en memoria"
         sps.api.fachada -> sps.api.estadoDemo "Aplica envíos, decisiones y cambios del cliente"
         sps.api.reglas -> sps.api.estadoDemo "Lee y firma las cookies"
+
+        # Componentes de la SPA
+        sps.spa.rutas -> sps.spa.layout "Monta el shell"
+        sps.spa.rutas -> sps.spa.features "Carga las rutas de cada rol (lazy)"
+        sps.spa.rutas -> sps.spa.sesion "Lee el perfil y el rol"
+        sps.spa.layout -> sps.spa.sesion "Muestra la cuenta y cierra sesión"
+        sps.spa.features -> sps.spa.compartidos "Compone las pantallas"
+        sps.spa.features -> sps.spa.clienteApi "Llama al API desde *.http.ts"
+        sps.spa.features -> sps.spa.errores "Pinta EstadoUi y mensajes de error"
+        sps.spa.compartidos -> sps.spa.errores "EstadoPantalla pinta EstadoUi"
+        sps.spa.sesion -> sps.spa.clienteApi "Pide y renueva tokens"
+        sps.spa.clienteApi -> sps.spa.sesion "Adjunta el Bearer (auth.interceptor)"
+        sps.spa.clienteApi -> sps.api "Consume /api/v1/ con JWT" "HTTPS/JSON"
 
         # Componentes planificados
         sps.api.drfVistas -> sps.api.serializers "Valida y serializa" "" "Planificado"
@@ -115,6 +145,11 @@ workspace "Sistema de seguimiento de prácticas preprofesionales UNL" "Modelo C4
         }
 
         component sps.api "C3-Componentes-API" "C3: componentes del backend por capas. Los trazos discontinuos son planificados (#76 a #80 y #86)." {
+            include *
+            autolayout lr
+        }
+
+        component sps.spa "C3-Componentes-Frontend" "C3: componentes de la SPA Angular. core/ solo reúne lo transversal; la autorización efectiva queda en la API." {
             include *
             autolayout lr
         }

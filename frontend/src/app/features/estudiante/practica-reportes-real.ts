@@ -5,12 +5,11 @@ import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, sw
 import type { Observable } from 'rxjs';
 import { cargando, exito, inicial, type EstadoUi } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import type { HorasPractica } from '../reportes/reporte.model';
 import { textoReporte, tipoReporte } from './estudiante.util';
 import type { ReporteEstudiante } from './reportes-estudiante.http';
 import { ReportesEstudianteHttp } from './reportes-estudiante.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** `?p=` como id positivo; `null` cuando falta: en modo real no se inventa la práctica 1 del demo. */
 function idDeParam(valor: string | null): number | null {

@@ -3,11 +3,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { ESTADO_PRACTICA } from '../../core/demo';
-import { Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta } from '../../shared/ui';
 import { CoordinadorApi } from './coordinador.api';
 import type { ResumenCarrera } from './coordinador.model';
 import { aEstado, componente, nombrePropio, paramsPractica, textoAlerta, textoEstado, tipoAlerta, tipoEstado } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** C0 · Tablero del coordinador: indicadores de la carrera, acciones rápidas y decisiones pendientes. */
 @Component({

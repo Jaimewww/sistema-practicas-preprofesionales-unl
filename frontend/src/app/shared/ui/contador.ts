@@ -49,7 +49,7 @@ import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
       max-width: 420px;
       padding: 10px var(--espacio-4);
       background: #fff;
-      border: 1px solid var(--color-borde);
+      border: 1px solid var(--color-borde-control);
       border-radius: 14px;
       box-shadow: 0 2px 8px rgba(37, 41, 89, 0.08);
     }

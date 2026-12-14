@@ -6,10 +6,9 @@ import { formatoFecha } from '../../core/demo';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { idDeParam, insigniaReporte, RUTA_POR_CONFIRMAR, type AvisoConfirmacion } from './real.util';
 import { TutorEntidadHttp, type ReporteEntidad } from './tutor-entidad.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 export type ReportePorConfirmar = ReporteEntidad & { practica_id: number };
 
@@ -58,10 +57,10 @@ export type ReportePorConfirmar = ReporteEntidad & { practica_id: number };
             </table>
           </div>
         } @else if (e.tipo === 'error') {
-          <app-te-estado-pantalla [estado]="e" />
+          <app-estado-pantalla [estado]="e" />
           <p><button type="button" class="boton-secundario boton--sm" (click)="cargar()">Reintentar</button></p>
         } @else {
-          <app-te-estado-pantalla [estado]="e" vacioTitulo="Sin reportes por confirmar" vacioTexto="No tiene reportes por confirmar." />
+          <app-estado-pantalla [estado]="e" vacioTitulo="Sin reportes por confirmar" vacioTexto="No tiene reportes por confirmar." />
         }
       </app-tarjeta>
     </div>

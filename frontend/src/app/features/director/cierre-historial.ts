@@ -1,10 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { ESTADO_PRACTICA, formatoFecha, RESULTADO_PRACTICA } from '../../core/demo';
 import type { EntradaHistorial, EstadoPractica, Practica } from '../../core/demo';
-import { Aviso, Pasos, Tarjeta, type PasoItem } from '../../shared/ui';
+import { Aviso, EstadoPantalla, type PasoItem, Pasos, Tarjeta } from '../../shared/ui';
 import { DirectorApi } from './director.api';
 import { estadoPorCierre } from './director.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** D2 · Historial del cierre: quién, qué y cuándo, en solo lectura, con la línea de seguimiento. */
 @Component({

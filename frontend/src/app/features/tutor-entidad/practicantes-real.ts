@@ -3,10 +3,9 @@ import { RouterLink } from '@angular/router';
 import type { EstadoUi } from '../../core/estado-ui';
 import { cargando, exito, vacio } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Insignia, Tarjeta } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { etiquetaTipoPractica, insigniaPractica, RUTA_POR_CONFIRMAR } from './real.util';
 import { TutorEntidadHttp, type PracticaEntidad } from './tutor-entidad.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** R1 real · prácticas laborales del tutor según `/practicas/`: el API no entrega nombres, solo el id de la práctica. */
 @Component({
@@ -45,10 +44,10 @@ import { EstadoPantalla } from './ui/estado-pantalla';
             </table>
           </div>
         } @else if (e.tipo === 'error') {
-          <app-te-estado-pantalla [estado]="e" />
+          <app-estado-pantalla [estado]="e" />
           <p><button type="button" class="boton-secundario boton--sm" (click)="cargar()">Reintentar</button></p>
         } @else {
-          <app-te-estado-pantalla [estado]="e" vacioTitulo="Sin practicantes asignados" vacioTexto="Todavía no tiene practicantes asignados." />
+          <app-estado-pantalla [estado]="e" vacioTitulo="Sin practicantes asignados" vacioTexto="Todavía no tiene practicantes asignados." />
         }
       </app-tarjeta>
     </div>

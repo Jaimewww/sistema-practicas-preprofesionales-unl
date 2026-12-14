@@ -5,11 +5,10 @@ import { forkJoin } from 'rxjs';
 import { avanceDe, formatoFecha, PERIODO, PLAZO_REVISION_DIAS, TIPO_REVISION } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import { TutorAcademicoApi } from './tutor-academico.api';
 import type { Pendiente } from './tutor-academico.model';
 import { aEstado, listoParaEvaluar, nombreCorto, primerNombre, rezagada, rutaRevision } from './tutor-academico.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 interface Datos {
   pendientes: Pendiente[];

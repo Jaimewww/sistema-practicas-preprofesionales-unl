@@ -4,11 +4,10 @@ import { RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { CONFIGURACION_CARRERA, formatoFecha } from '../../core/demo';
 import type { TipoAlerta } from '../../core/demo';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import { CoordinadorApi } from './coordinador.api';
 import type { FilaAlerta } from './coordinador.model';
 import { aEstado, CLAVES_ALERTA, nombrePropio, paramsPractica, textoAlerta, textoTipo, tipoAlerta } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 const FILAS_POR_TIPO = 5;
 

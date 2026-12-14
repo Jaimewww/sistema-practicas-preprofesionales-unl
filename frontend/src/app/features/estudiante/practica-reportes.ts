@@ -2,10 +2,9 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ESTADO_REPORTE, formatoFecha, TOTAL_SEMANAS } from '../../core/demo';
 import type { EstadoReporte, Practica } from '../../core/demo';
-import { Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import { estadoPorPractica, nombrePropio, paramsReporte, rangoCorto, textoReporte, tipoReporte } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type Filtro = '' | EstadoReporte;
 

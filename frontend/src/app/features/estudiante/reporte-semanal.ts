@@ -4,11 +4,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { distinctUntilChanged, map, switchMap } from 'rxjs';
 import { avanceDe, ESTADO_REPORTE, formatoFecha } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Aviso, Insignia, Pasos, Tarjeta, type PasoItem } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, type PasoItem, Pasos, Tarjeta } from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import type { ReporteDetalle } from './estudiante.model';
 import { aEstado, idPractica, nombrePropio, paramPractica, rangoLargo, rezagada, tipoReporte } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** E5 · Reporte semanal (`?s=` semana, `?p=` práctica): observación, horas, actividades, evidencias y seguimiento. */
 @Component({

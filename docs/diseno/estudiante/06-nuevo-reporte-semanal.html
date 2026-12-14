@@ -402,6 +402,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
   <h3 id="t-nr">Nuevo reporte semanal</h3>
   <p class="sub" id="ctx">Práctica laboral en Municipio de Loja · Dirección de Tecnologías. Periodo MAR.26-AGO.26 GRADO.</p>
   <form onsubmit="location.href='04-reportes-semanales.html';return false" novalidate style="margin-top:18px">
+    <div class="notice" id="dup" role="alert" hidden><svg viewBox="0 0 24 24" fill="none" stroke="var(--bad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg><p><strong style="color:var(--bad)">La práctica ya tiene un reporte registrado para esa semana.</strong><br>Elija otra semana o <a class="link" href="07-reporte-semanal.html">abra el reporte ya enviado</a>. Lo que escribió se conserva.</p></div>
     <div class="summary" role="alert"><p><svg width="20" height="20" style="vertical-align:-4px;margin-right:6px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>No se pudo guardar el reporte. Corrija lo siguiente:</p>
       <ul><li><a href="#actividades">Actividades</a>: describa las actividades realizadas en la semana.</li><li><a href="#evidencias">Evidencias</a>: adjunte un archivo PDF de hasta 5 MB.</li></ul></div>
     <div class="field"><label for="semana">Semana <span class="req" aria-hidden="true">*</span></label>
@@ -418,9 +419,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
       <span class="errtxt">Adjunte un archivo PDF de hasta 5 MB.</span></div>
     <div class="formactions">
       <button class="btn" type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4z"/></svg>Enviar reporte</button>
-      <a class="btn alt" href="02-mi-practica.html">Cancelar</a>
+      <a class="btn alt" href="04-reportes-semanales.html">Cancelar</a>
     </div>
-    <p class="demo" style="margin-top:14px">Prototipo: <button type="button" class="ghost sm" id="sim" style="margin:0 6px">Simular errores de validación</button> <label style="margin-left:8px"><input type="checkbox" id="ay"> Simular subtipo ayudantía</label></p><p class="demo">Pruebe con 12 h en ayudantía (se rechaza, Art. 341) o con más de 40 h en práctica laboral (se registra y queda marcado).</p>
+    <p class="demo" style="margin-top:14px">Prototipo: <button type="button" class="ghost sm" id="sim" style="margin:0 6px">Simular errores de validación</button><button type="button" class="ghost sm" id="sim409" aria-pressed="false" style="margin:0 6px">Simular semana duplicada (409)</button> <label style="margin-left:8px"><input type="checkbox" id="ay"> Simular subtipo ayudantía</label></p><p class="demo">Pruebe con 12 h en ayudantía (se rechaza, Art. 341) o con más de 40 h en práctica laboral (se registra y queda marcado).</p>
   </form>
 </section>
 <aside class="card span-4" aria-labelledby="t-an">
@@ -452,7 +453,9 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);bo
 <script>(function(){var c=document.getElementById('card-form'),b=document.getElementById('sim'),ay=document.getElementById('ay'),h=document.getElementById('horas'),w=document.getElementById('alto'),e=document.getElementById('e-horas'),fh=document.getElementById('f-horas'),ctx=document.getElementById('ctx');
 b.addEventListener('click',function(){var on=c.classList.toggle('show-errors');document.getElementById('f-act').classList.toggle('err',on);document.getElementById('f-ev').classList.toggle('err',on);b.textContent=on?'Ocultar errores':'Simular errores de validación';});
 function upd(){var v=+h.value||0,a=ay.checked,tope=a&&v>10;ctx.textContent=(a?'Ayudantía':'Práctica laboral')+' en Municipio de Loja · Dirección de Tecnologías. Periodo MAR.26-AGO.26 GRADO.';e.classList.toggle('on',tope);fh.classList.toggle('err',tope);w.hidden=!(!a&&v>40);}
-h.addEventListener('input',upd);ay.addEventListener('change',upd);upd();})();</script>
+h.addEventListener('input',upd);ay.addEventListener('change',upd);upd();
+var d=document.getElementById('dup'),b4=document.getElementById('sim409');function dup(on){d.hidden=!on;b4.setAttribute('aria-pressed',String(on));b4.textContent=on?'Ocultar semana duplicada':'Simular semana duplicada (409)';}
+b4.addEventListener('click',function(){dup(d.hidden);});if(location.hash==='#409'){dup(true);}})();</script>
 <a class="guide" href="../system.html">Guía de la propuesta</a><script>(function(){document.querySelectorAll('.stepper').forEach(function(s){var i=s.querySelector('input'),m=s.querySelectorAll('.st-btn'),mn=+i.min||0,mx=i.max?+i.max:1e9,st=+i.step||1;function set(v){v=Math.max(mn,Math.min(mx,v));i.value=v;m[0].disabled=v<=mn;m[1].disabled=v>=mx;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));}
 m[0].addEventListener('click',function(){set((+i.value||0)-st)});m[1].addEventListener('click',function(){set((+i.value||0)+st)});i.addEventListener('change',function(){set(+i.value||mn)});m[0].disabled=(+i.value)<=mn;m[1].disabled=(+i.value)>=mx;});
 document.addEventListener('click',function(e){document.querySelectorAll('.usermenu[open]').forEach(function(d){if(!d.contains(e.target))d.removeAttribute('open')})});})();</script><script>(function(){document.querySelectorAll('.stepper').forEach(function(s){var i=s.querySelector('input'),v=s.querySelector('.st-val');if(!i||!v)return;i.title='Escriba el valor o use − y +';v.addEventListener('click',function(){i.focus()});i.addEventListener('focus',function(){i.select()});});})();</script><script src="../assets/oso.js" defer></script>

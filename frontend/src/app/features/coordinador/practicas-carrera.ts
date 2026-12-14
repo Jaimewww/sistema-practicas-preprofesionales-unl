@@ -4,11 +4,10 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { cargando } from '../../core/estado-ui';
 import { ESTADO_PRACTICA, periodosDe } from '../../core/demo';
 import type { EstadoPractica, TipoAlerta, TipoPractica } from '../../core/demo';
-import { Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { CoordinadorApi } from './coordinador.api';
 import type { FilaPractica } from './coordinador.model';
 import { aEstado, CLAVES_ALERTA, nombrePropio, paramsPractica, textoAlerta, textoEstado, textoTipo, tipoAlerta, tipoEstado } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 type FiltroAlerta = TipoAlerta | 'ninguna' | '';
 

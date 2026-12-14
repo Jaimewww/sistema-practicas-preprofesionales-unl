@@ -1,10 +1,17 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { avanceDe, formatoFecha, TOTAL_SEMANAS } from '../../core/demo';
-import { BarraHoras, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import {
+  BarraHoras,
+  EstadoPantalla,
+  Insignia,
+  Kpi,
+  KpiGrid,
+  Tarjeta,
+  Vacio,
+} from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import { estadoPorPractica, nombrePropio, paramPractica, paramsReporte, pendientes, rangoCorto, rangoLargo } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 import { FranjaSemanas } from './ui/franja-semanas';
 
 /** E2 · Mi práctica (pestaña «Resumen»): avance frente a lo esperado, semanas y pendientes. */

@@ -6,12 +6,19 @@ import { catchError, distinctUntilChanged, EMPTY, map, of, switchMap } from 'rxj
 import { formatoFecha } from '../../core/demo';
 import { cargando, exito, inicial, vacio, type EstadoUi } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Pasos, Tarjeta, type PasoItem, type TipoInsignia } from '../../shared/ui';
+import {
+  Aviso,
+  EstadoPantalla,
+  Insignia,
+  type PasoItem,
+  Pasos,
+  Tarjeta,
+  type TipoInsignia,
+} from '../../shared/ui';
 import type { Practica } from '../practicas/practica.model';
 import { PracticasApi } from '../practicas/practicas.api';
 import type { EstadoPlan, PlanVersion } from './plan-informe.http';
 import { PlanInformeHttp } from './plan-informe.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 const INSIGNIA: Record<EstadoPlan, { tipo: TipoInsignia; texto: string }> = {
   en_revision: { tipo: 'warn', texto: 'En revisión' },

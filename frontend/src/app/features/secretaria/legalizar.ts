@@ -6,11 +6,10 @@ import { ApiError } from '../../core/api/envelope';
 import { cargando, type EstadoUi } from '../../core/estado-ui';
 import { mensajeDeError } from '../../core/errores';
 import { ESTADO_ANEXO, formatoFecha } from '../../core/demo';
-import { Aviso, Insignia, Tarjeta } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta } from '../../shared/ui';
 import { SecretariaApi } from './secretaria.api';
 import type { FilaAnexo } from './secretaria.model';
 import { aEstado, idAnexo, textoEstadoPractica, textoTipo, tipoAnexo } from './secretaria.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** Anexo que se muestra cuando la URL no trae `?a=` (como en el prototipo). */
 export const ANEXO_POR_DEFECTO = 802;

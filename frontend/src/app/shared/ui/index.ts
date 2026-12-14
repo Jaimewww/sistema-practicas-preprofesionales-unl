@@ -1,6 +1,7 @@
 export { Aviso, type TipoAviso } from './aviso';
 export { BarraHoras } from './barra-horas';
 export { Contador } from './contador';
+export { EstadoPantalla } from './estado-pantalla';
 export { Insignia, type TipoInsignia } from './insignia';
 export { Kpi } from './kpi';
 export { KpiGrid } from './kpi-grid';

@@ -3,12 +3,11 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { cargando } from '../../core/estado-ui';
 import { formatoFecha, HOY, PERIODO, PERIODO_ANTERIOR } from '../../core/demo';
 import type { TipoPractica } from '../../core/demo';
-import { Aviso, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Aviso, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { CoordinadorApi } from './coordinador.api';
 import type { FilaConsolidado } from './coordinador.model';
 import { construirCsv, descargarCsv, textoComponente, textoResultado } from './csv.util';
 import { aEstado, nombrePropio } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** C6 · Consolidado de la carrera por estudiante y componente, con exportación real a CSV (RNF-10). */
 @Component({

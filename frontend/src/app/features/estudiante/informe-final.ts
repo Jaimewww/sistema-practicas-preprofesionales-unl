@@ -3,10 +3,17 @@ import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { avanceDe, ESTADO_PRACTICA, formatoFecha } from '../../core/demo';
 import type { Practica } from '../../core/demo';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, Insignia, Pasos, Tarjeta, type PasoItem, type TipoInsignia } from '../../shared/ui';
+import {
+  Aviso,
+  EstadoPantalla,
+  Insignia,
+  type PasoItem,
+  Pasos,
+  Tarjeta,
+  type TipoInsignia,
+} from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import { estadoPorPractica, nombrePropio, paramPractica, practicaActual } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 const TAMANO_MAXIMO = 5 * 1024 * 1024;
 const INSIGNIA: Record<'validado' | 'en_revision' | 'devuelto', { tipo: TipoInsignia; texto: string }> = {

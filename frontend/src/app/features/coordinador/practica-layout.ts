@@ -2,10 +2,9 @@ import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { ESTADO_PRACTICA } from '../../core/demo';
 import type { EstadoPractica } from '../../core/demo';
-import { Insignia, Pestanas, Tarjeta, type PestanaItem } from '../../shared/ui';
+import { EstadoPantalla, Insignia, type PestanaItem, Pestanas, Tarjeta } from '../../shared/ui';
 import { componente, nombrePropio, paramsPractica, textoEstado, tipoEstado } from './coordinador.util';
 import { PracticaActual } from './practica-actual';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** Marco de C3: datos de la práctica, selector de estado de la demostración y pestañas Resumen / Historial. */
 @Component({

@@ -1,11 +1,18 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink, Router } from '@angular/router';
 import { formatoFecha } from '../../core/demo';
-import { Aviso, Insignia, Pasos, Tarjeta, type PasoItem, type TipoInsignia } from '../../shared/ui';
+import {
+  Aviso,
+  EstadoPantalla,
+  Insignia,
+  type PasoItem,
+  Pasos,
+  Tarjeta,
+  type TipoInsignia,
+} from '../../shared/ui';
 import { EstudianteApi } from './estudiante.api';
 import type { PlanDetalle, VersionPlan } from './estudiante.model';
 import { estadoPorPractica, nombrePropio, paramPractica } from './estudiante.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 const INSIGNIA: Record<PlanDetalle['estado'], { tipo: TipoInsignia; texto: string }> = {
   validado: { tipo: 'ok', texto: 'Aprobado' },

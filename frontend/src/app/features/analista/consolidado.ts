@@ -5,11 +5,10 @@ import { RouterLink } from '@angular/router';
 import { PERIODO, PERIODO_ANTERIOR, formatoFecha } from '../../core/demo';
 import type { TipoPractica } from '../../core/demo';
 import { cargando } from '../../core/estado-ui';
-import { Contador, Insignia, Tarjeta, Vacio } from '../../shared/ui';
+import { Contador, EstadoPantalla, Insignia, Tarjeta, Vacio } from '../../shared/ui';
 import { AnalistaApi } from './analista.api';
 import type { FilaGeneral } from './analista.model';
 import { aEstado, filtrar, textoComponente, textoResultado, tipoResultado } from './analista.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 /** A1 · Consolidado general entre carreras, con filtros reales y solo lectura. */
 @Component({

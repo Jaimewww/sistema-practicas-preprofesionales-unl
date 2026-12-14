@@ -37,6 +37,7 @@
   --color-texto: #212121;
   --color-texto-suave: #5a6068;
   --color-borde: #e6dfd0;
+  --color-borde-control: #7b838c; /* borde de campos: contraste >= 3:1 (WCAG 1.4.11) */
 
   /* Estados (cada uno con su fondo tintado) */
   --color-exito: #2e7d32;
@@ -170,7 +171,7 @@ body {
   font: inherit;
   color: var(--color-texto);
   background: #fff;
-  border: 1px solid #7b838c; /* gris oscuro: contraste de control >= 3:1 */
+  border: 1px solid var(--color-borde-control);
   border-radius: 10px;
 }
 

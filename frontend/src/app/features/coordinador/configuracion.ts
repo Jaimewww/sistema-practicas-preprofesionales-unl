@@ -7,10 +7,9 @@ import { ApiError } from '../../core/api/envelope';
 import { cargando } from '../../core/estado-ui';
 import { CONFIGURACION_CARRERA } from '../../core/demo';
 import type { ConfiguracionCarrera } from '../../core/demo';
-import { Aviso, Contador, Tarjeta } from '../../shared/ui';
+import { Aviso, Contador, EstadoPantalla, Tarjeta } from '../../shared/ui';
 import { CoordinadorApi } from './coordinador.api';
 import { aEstado, camposDe, type CampoConfiguracion, validarConfiguracion } from './coordinador.util';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 interface CampoUi {
   campo: CampoConfiguracion;

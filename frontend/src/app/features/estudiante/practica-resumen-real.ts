@@ -5,12 +5,20 @@ import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, sw
 import type { Observable } from 'rxjs';
 import { cargando, exito, inicial, type EstadoUi } from '../../core/estado-ui';
 import { estadoDeError } from '../../core/errores';
-import { Aviso, BarraHoras, Insignia, Kpi, KpiGrid, Tarjeta, Vacio } from '../../shared/ui';
+import {
+  Aviso,
+  BarraHoras,
+  EstadoPantalla,
+  Insignia,
+  Kpi,
+  KpiGrid,
+  Tarjeta,
+  Vacio,
+} from '../../shared/ui';
 import type { HorasPractica } from '../reportes/reporte.model';
 import { idDeParam } from './practica-real.util';
 import type { ReporteEstudiante } from './reportes-estudiante.http';
 import { ReportesEstudianteHttp } from './reportes-estudiante.http';
-import { EstadoPantalla } from './ui/estado-pantalla';
 
 interface DatosResumen {
   horas: HorasPractica;
