@@ -18,9 +18,11 @@ comprueba que la lectura no le deja al ``PUT`` ninguna fila creada.
 """
 
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, Protocol, cast
 
-from django.test import TestCase
+import yaml
+from django.test import TestCase, override_settings
 
 from apps.carreras.models import Carrera, ConfiguracionCarrera
 from apps.carreras.services import MENSAJE_COORDINADOR_CONFIGURACION
@@ -30,12 +32,15 @@ from tests.integration.test_configuracion_carrera_api import (
     ConfiguracionFixturesMixin,
     cuerpo_configuracion,
     hoy,
+    iso,
 )
 from tests.integration.test_reportes_flujo import crear_usuario
 
 CONFIGURACION = "/api/v1/carreras/{}/configuracion/"
+RUTA_SCHEMA = "/api/v1/carreras/{codigo}/configuracion/"
 MODALIDADES = ("laboral", "comunitaria")
 CAMPOS_ENTRADA = {"modalidad", "configuracion"}
+CAMPOS_ENVELOPE = {"success", "message", "data", "errors", "meta"}
 
 
 class RespuestaAPI(Protocol):
@@ -50,6 +55,32 @@ class RespuestaAPI(Protocol):
     content: bytes
 
     def json(self) -> Any: ...
+
+
+def componente_de(documento, esquema):
+    """El componente de objeto que documenta ``esquema``, sin depender de su nombre.
+
+    ``drf-spectacular`` documenta una referencia como ``$ref`` o como una lista
+    ``allOf``/``anyOf``/``oneOf`` cuando el campo admite ``null``; el contrato que
+    se comprueba es el objeto final, no la forma en que el generador lo anida.
+    """
+    if "$ref" in esquema:
+        nombre = esquema["$ref"].rsplit("/", 1)[-1]
+        return documento["components"]["schemas"][nombre]
+    for clave in ("allOf", "anyOf", "oneOf"):
+        for variante in esquema.get(clave, []):
+            if "$ref" in variante:
+                return componente_de(documento, variante)
+    return esquema
+
+
+def es_anulable(esquema):
+    """``configuracion`` documenta ``null``: la modalidad aún sin fila vigente."""
+    if esquema.get("nullable") is True:
+        return True
+    return any(
+        {"type": "null"} in esquema.get(clave, []) for clave in ("anyOf", "oneOf")
+    )
 
 
 class LecturaConfiguracionMixin(ConfiguracionFixturesMixin):
@@ -178,6 +209,38 @@ class LecturaConfiguracionTests(LecturaConfiguracionMixin, TestCase):
         leida = self.configuracion_de(data, "laboral")
         self.assertEqual((leida["id"], leida["horas_requeridas"]), (laboral.pk, 480))
         self.assertIsNone(self.configuracion_de(data, "comunitaria"))
+
+    def test_la_fila_vigente_mas_reciente_gana_y_el_mayor_pk_desempata(self):
+        """L5: ``vigente_desde`` no posterior a hoy; a igual fecha, el mayor ``pk``."""
+        ConfiguracionCarrera.objects.create(
+            carrera=self.carrera,
+            modalidad="laboral",
+            horas_requeridas=500,
+            vigente_desde=hoy(),
+        )
+        empate = ConfiguracionCarrera.objects.create(
+            carrera=self.carrera,
+            modalidad="laboral",
+            horas_requeridas=600,
+            vigente_desde=hoy(),
+        )
+        futura = ConfiguracionCarrera.objects.create(
+            carrera=self.carrera,
+            modalidad="laboral",
+            horas_requeridas=999,
+            vigente_desde=hoy() + timedelta(days=1),
+        )
+
+        data = self.assertExito(self.leer(self.coordinador))
+
+        laboral = self.configuracion_de(data, "laboral")
+        self.assertEqual(laboral["id"], empate.pk)
+        self.assertEqual(laboral["horas_requeridas"], 600)
+        self.assertEqual(laboral["vigente_desde"], iso(hoy()))
+        self.assertNotEqual(laboral["id"], futura.pk)
+        # La otra modalidad conserva su propia fila: no se mezclan modalidades.
+        comunitaria = self.configuracion_de(data, "comunitaria")
+        self.assertEqual(comunitaria["horas_requeridas"], 240)
 
     def test_cada_coordinador_lee_la_configuracion_de_su_propia_carrera(self):
         data = self.assertExito(
@@ -334,3 +397,34 @@ class LecturaYGuardadoTests(LecturaConfiguracionMixin, TestCase):
         self.assertEqual(self.configuracion_de(data, "laboral"), guardada)
         self.assertIsNone(self.configuracion_de(data, "comunitaria"))
 
+
+class LecturaConfiguracionOpenAPITests(LecturaConfiguracionMixin, TestCase):
+    """S6: el contrato OpenAPI publica el ``GET``, su DTO real y sus respuestas."""
+
+    @override_settings(DEBUG=True)
+    def test_el_esquema_publica_el_get_con_su_dto_anidado_y_sus_respuestas(self):
+        documento = yaml.safe_load(self.client.get("/api/v1/schema/").content)
+        ruta = documento["paths"][RUTA_SCHEMA]
+
+        self.assertEqual(set(ruta), {"get", "put"})
+        operacion = ruta["get"]
+        self.assertLessEqual({"200", "401", "403", "404"}, set(operacion["responses"]))
+        self.assertEqual(operacion["security"], [{"jwtAuth": []}])
+        self.assertEqual(operacion["tags"], ["carreras"])
+
+        envelope = componente_de(
+            documento,
+            operacion["responses"]["200"]["content"]["application/json"]["schema"],
+        )
+        self.assertEqual(set(envelope["properties"]), CAMPOS_ENVELOPE)
+        data = envelope["properties"]["data"]
+        self.assertEqual(data["type"], "array")
+
+        entradas = componente_de(documento, data["items"])
+        self.assertEqual(set(entradas["properties"]), CAMPOS_ENTRADA)
+        configuracion = entradas["properties"]["configuracion"]
+        self.assertTrue(es_anulable(configuracion))
+        self.assertEqual(
+            set(componente_de(documento, configuracion)["properties"]),
+            CAMPOS_RESPUESTA,
+        )
