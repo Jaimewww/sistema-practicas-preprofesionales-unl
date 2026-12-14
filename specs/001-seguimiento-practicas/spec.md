@@ -314,7 +314,7 @@ La práctica **ya asignada**, desde su inicio hasta su cierre:
 | Relación laboral | La práctica no crea vínculo laboral con la entidad (Art. 332); el sistema no registra datos de contratación. |
 | Tiempo | El proyecto se desarrolla dentro de un ciclo académico; el alcance se limita al MVP. |
 | Información | Los procesos se basan en el reglamento y en un instructivo que estaba en construcción; aún no se validaron con usuarios reales. |
-| Privacidad | Los datos de un estudiante solo los ven él, sus tutores y el coordinador de su carrera. |
+| Privacidad | Cada actor solo consulta las prácticas que corresponden a su ámbito: el estudiante la propia; los tutores las que tienen asignadas; y el coordinador, el director y la Secretaría las de su carrera, según el alcance detallado abajo. |
 | Integración institucional | El sistema se concibe como un módulo del sistema académico existente de la UNL. Durante el prototipado, su diseño (navegación, terminología y datos de estudiantes) se contrasta con ese sistema. La integración técnica con SIAAF sigue fuera del alcance. |
 
 ---
@@ -347,6 +347,15 @@ La práctica **ya asignada**, desde su inicio hasta su cierre:
 ### Matriz de permisos (RF-11)
 
 ✔ = permitido sobre las prácticas que le corresponden al actor; — = no permitido (se rechaza como acción no autorizada y no cambia ningún dato, RNF-02). En todos los casos, cada actor ve solo los datos de las prácticas que le corresponden (ver Restricciones, Privacidad). El estudiante opera solo sobre su práctica, el tutor académico sobre las prácticas que tutoriza, el tutor de la entidad sobre sus practicantes, el coordinador sobre las prácticas de su carrera, el director sobre los cierres y el historial de las prácticas de su carrera, y la Secretaría sobre los anexos de cierre de la carrera.
+
+#### Alcance de lectura de Dirección y Secretaría
+
+La consulta de ambos roles está limitada a las prácticas de su propia carrera y no habilita acciones de escritura distintas de las indicadas en la matriz:
+
+- **Dirección** puede consultar los datos básicos de la práctica necesarios para identificarla y revisar su estado, horas, requisitos y resultado de cierre, además del historial completo e inalterable de cambios de estado. Puede consultar los cierres en modo de solo lectura, pero no puede modificar prácticas, reportes, evidencias, anexos ni historial.
+- **Secretaría** puede consultar los datos básicos de la práctica necesarios para tramitar el expediente y los anexos de cierre asociados. Puede consultar el contenido y el estado de esos anexos y legalizar cada anexo una sola vez, registrando autor y fecha. No puede consultar el historial, los reportes ni las evidencias, ni modificar ningún otro dato de la práctica.
+
+Para ambos roles, consultar no concede acceso a prácticas de otra carrera. Los reportes y evidencias no forman parte del alcance de lectura de Dirección ni de Secretaría en esta versión.
 
 | Acción | Estudiante | Tutor académico | Tutor de la entidad | Coordinador | Director | Secretaría |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -630,7 +639,7 @@ Cada fila sigue el camino necesidad → historia → requisito → criterio → 
 Decisiones del equipo al revisar la especificación después de las validaciones del 2026-10-26 y del 2026-11-04; todavía no las revisó el docente.
 
 - Q: ¿Legalizar un anexo de cierre es lo mismo que validar un documento? → A: No. La legalización es una acción propia de la Secretaría (RF-20, HU-15) que no cambia el estado de la práctica; RF-04 queda solo para registrar quién validó (COR-12).
-- Q: ¿El director de carrera y la Secretaría son actores del sistema? → A: Sí, secundarios: el director solo consulta cierres e historial (N-05) y la Secretaría solo legaliza anexos (N-06).
+- Q: ¿El director de carrera y la Secretaría son actores del sistema? → A: Sí, secundarios: el director consulta en modo de solo lectura los datos básicos, requisitos y resultados de cierre, además del historial de su carrera; la Secretaría consulta los datos básicos y anexos de cierre de su carrera y solo puede legalizar cada anexo una vez (N-05, N-06). Ninguno puede consultar reportes ni evidencias en esta versión. La UI del prototipo del director aún muestra pestañas más amplias; su alineación requiere pruebas de autorización y aislamiento en una tarea posterior, no una interpretación de permisos.
 - Q: ¿Qué entra en el incremento de la Unidad 1? → A: El ciclo reporte → validación → horas → estado y alertas → cierre → historial, más la legalización (ver [Objetivo del incremento](#objetivo-del-incremento-unidad-1)).
 - Q: ¿Las rutas y los códigos HTTP van dentro de los requisitos? → A: No. Los requisitos describen el comportamiento; las rutas y códigos van en los [contratos preliminares](#12-contratos-preliminares) (COR-13).
 - Q: ¿Los contratos de esta versión son definitivos? → A: No. Son preliminares; el contrato OpenAPI se define en la fase *plan* y puede cambiar nombres y formatos sin cambiar los requisitos.
