@@ -15,6 +15,7 @@ from apps.auditoria.api import HistorialPracticaView
 from apps.alertas.api import AlertasView
 from apps.carreras.api import ConfiguracionCarreraView
 from apps.practicas.api import (
+    IncumplimientoView,
     InformeExternoView,
     InformeFinalEstudianteView,
     InicioPracticaView,
@@ -138,6 +139,12 @@ urlpatterns = [
         "api/v1/practicas/<int:practica_id>/informe-externo/",
         InformeExternoView.as_view(),
         name="practicas-informe-externo",
+    ),
+    # Incumplimiento reportado por el tutor de entidad (RF-07/RF-18, HU-12, C-14).
+    path(
+        "api/v1/practicas/<int:practica_id>/incumplimientos/",
+        IncumplimientoView.as_view(),
+        name="practicas-incumplimientos",
     ),
     # Informe final del estudiante (RF-16, HU-10, C-10): el dueño lo presenta —la
     # corrección tras una devolución crea la versión siguiente— y todo actor con

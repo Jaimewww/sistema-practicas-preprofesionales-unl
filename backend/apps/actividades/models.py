@@ -43,6 +43,11 @@ MENSAJE_INFORME_ESTUDIANTE_VERSION = (
 MENSAJE_CONFIRMACION_UNICA = (
     "Ese reporte ya tiene la confirmación de la entidad: no se confirma dos veces."
 )
+MAX_DESCRIPCION_INCUMPLIMIENTO = 2000
+MENSAJE_DESCRIPCION_INCUMPLIMIENTO = "Describa el incumplimiento."
+MENSAJE_DESCRIPCION_INCUMPLIMIENTO_LARGA = (
+    f"La descripción no puede superar {MAX_DESCRIPCION_INCUMPLIMIENTO} caracteres."
+)
 MENSAJE_INFORME_UNO = (
     "El informe final debe traer su contenido o un archivo PDF, nunca los dos ni "
     "ninguno."
@@ -366,6 +371,51 @@ class ConfirmacionEntidad(models.Model):
         return (
             f"Confirmación - reporte {self.reporte_id} - tutor {self.tutor_entidad_id}"
         )
+
+
+class IncumplimientoReportado(models.Model):
+    """Incumplimiento de un practicante reportado por su tutor de entidad (RF-18).
+
+    Queda con su autor (``tutor_entidad``, rol acotado en el esquema), su
+    ``descripcion`` obligatoria y la fecha automática (HU-12). Una práctica puede
+    acumular varios reportes: cada uno es un hecho distinto y se conserva. El
+    servicio ``reportar_incumplimiento`` lo escribe junto con la ``Alerta`` del
+    tutor académico en una sola transacción. ``PROTECT`` conserva la fila aunque
+    se intente borrar la práctica o el usuario.
+    """
+
+    if TYPE_CHECKING:
+        practica_id: int
+        tutor_entidad_id: int
+
+    practica = models.ForeignKey(
+        "practicas.Practica",
+        on_delete=models.PROTECT,
+        related_name="incumplimientos_reportados",
+    )
+    tutor_entidad = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        limit_choices_to={"rol": Usuario.Rol.TUTOR_ENTIDAD},
+        related_name="incumplimientos_reportados",
+        error_messages={"invalid": MENSAJE_TUTOR_ENTIDAD_ROL},
+    )
+    descripcion = models.TextField(
+        max_length=MAX_DESCRIPCION_INCUMPLIMIENTO,
+        error_messages={
+            "blank": MENSAJE_DESCRIPCION_INCUMPLIMIENTO,
+            "null": MENSAJE_DESCRIPCION_INCUMPLIMIENTO,
+            "max_length": MENSAJE_DESCRIPCION_INCUMPLIMIENTO_LARGA,
+        },
+    )
+    fecha = models.DateTimeField(auto_now_add=True, editable=False)
+
+    class Meta:
+        verbose_name = "incumplimiento reportado"
+        verbose_name_plural = "incumplimientos reportados"
+
+    def __str__(self):
+        return f"Incumplimiento - práctica {self.practica_id} - tutor {self.tutor_entidad_id}"
 
 
 class InformeFinal(models.Model):

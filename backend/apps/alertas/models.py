@@ -1,9 +1,8 @@
 """Modelo de alertas de atraso (T042, HU-06, CU-03).
 
-``Alerta`` es el aviso por un atraso o un pendiente de una práctica. Los tres
-tipos son los del data-model —reporte no enviado, revisión pendiente y rezago—;
-RF-18 (incumplimiento reportado por el tutor de entidad) no es una causa de
-alerta de esta unidad. Django asigna ``fecha`` al crear la fila y ``atendida``
+``Alerta`` es el aviso por un atraso o un pendiente de una práctica. Los cuatro
+tipos son los del data-model —reporte no enviado, revisión pendiente, rezago e
+incumplimiento reportado por el tutor de entidad (RF-18)—. Django asigna ``fecha`` al crear la fila y ``atendida``
 nace falsa.
 
 La causa de una alerta es el par práctica/tipo: a lo sumo una activa por par.
@@ -41,6 +40,7 @@ class Alerta(models.Model):
         REPORTE_NO_ENVIADO = "reporte_no_enviado", "Reporte no enviado"
         REVISION_PENDIENTE = "revision_pendiente", "Revisión pendiente"
         REZAGO = "rezago", "Rezago"
+        INCUMPLIMIENTO = "incumplimiento", "Incumplimiento reportado"
 
     practica: models.ForeignKey = models.ForeignKey(
         "practicas.Practica", on_delete=models.PROTECT, related_name="alertas"
@@ -90,4 +90,7 @@ DESTINATARIOS_POR_TIPO = {
         Usuario.Rol.TUTOR_ACADEMICO,
         Usuario.Rol.COORDINADOR,
     ),
+    # RF-07/RF-18: el incumplimiento que reporta el tutor de entidad avisa solo
+    # al tutor académico asignado.
+    Alerta.Tipo.INCUMPLIMIENTO: (Usuario.Rol.TUTOR_ACADEMICO,),
 }

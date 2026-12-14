@@ -39,6 +39,7 @@ from django.db import transaction
 from django.db.models import Max
 
 from apps.actividades.models import (
+    MENSAJE_DESCRIPCION_INCUMPLIMIENTO,
     MENSAJE_EVALUACION_UNICA,
     MENSAJE_OBSERVACION,
     MENSAJE_PORCENTAJE_RANGO,
@@ -46,12 +47,14 @@ from apps.actividades.models import (
     PORCENTAJE_MINIMO,
     ConfirmacionEntidad,
     EvaluacionFinal,
+    IncumplimientoReportado,
     InformeEstudiante,
     InformeFinal,
     PlanActividades,
     Validacion,
     calcular_resultado_evaluacion,
 )
+from apps.alertas.models import Alerta
 from apps.practicas.models import AsignacionTutor, Practica
 from apps.practicas.services import (
     ESTADOS_FINALES,
@@ -79,6 +82,15 @@ MENSAJE_TUTOR_ENTIDAD_CONFIRMACION = (
 )
 MENSAJE_TUTOR_ENTIDAD_INFORME = (
     "Solo el tutor de entidad de esa práctica laboral puede registrar su informe final."
+)
+MENSAJE_TUTOR_ENTIDAD_INCUMPLIMIENTO = (
+    "Solo el tutor de entidad de esa práctica laboral puede reportar un incumplimiento."
+)
+MENSAJE_PRACTICA_INCUMPLIMIENTO = (
+    "La práctica debe estar guardada para reportar un incumplimiento."
+)
+MENSAJE_INCUMPLIMIENTO_TERMINAL = (
+    "La práctica está cerrada o cancelada: no admite reportes de incumplimiento."
 )
 MENSAJE_REPORTE_CONFIRMACION = (
     "El reporte debe estar guardado para confirmar la entidad."
@@ -419,6 +431,43 @@ def registrar_informe_externo(*, practica, autor, contenido=None, archivo=None):
         informe.full_clean()
         informe.save()
     return informe
+
+
+def reportar_incumplimiento(*, practica, autor, descripcion=None):
+    """El tutor de entidad reporta un incumplimiento de su practicante (RF-18).
+
+    Persiste el ``IncumplimientoReportado`` con su autor y su fecha y deja una
+    ``Alerta`` de tipo ``incumplimiento`` para el tutor académico asignado, todo
+    en una sola transacción: si algo falla no queda ni reporte ni alerta. Si la
+    práctica ya tiene una alerta de incumplimiento activa se reutiliza —la
+    ``UniqueConstraint`` de ``Alerta`` permite una activa por causa— y el nuevo
+    reporte se conserva igual. No cambia el estado de la práctica ni escribe
+    historial.
+
+    Orden de los rechazos: práctica guardada (clave ``practica``), permiso (clave
+    ``autor``), práctica cerrada o cancelada (clave ``estado``) y, al final, la
+    descripción (clave ``descripcion``, obligatoria y de hasta 2000 caracteres).
+    """
+    fila = _autor_guardado(autor)
+    if not getattr(practica, "pk", None):
+        raise ValidationError({"practica": [MENSAJE_PRACTICA_INCUMPLIMIENTO]})
+    if descripcion is not None and not isinstance(descripcion, str):
+        raise ValidationError({"descripcion": [MENSAJE_DESCRIPCION_INCUMPLIMIENTO]})
+    texto = (descripcion or "").strip()
+    with transaction.atomic():
+        bloqueada = _practica_bloqueada(practica.pk)
+        _exigir_tutor_entidad(fila, bloqueada, MENSAJE_TUTOR_ENTIDAD_INCUMPLIMIENTO)
+        if bloqueada.estado in ESTADOS_FINALES:
+            raise ValidationError({"estado": [MENSAJE_INCUMPLIMIENTO_TERMINAL]})
+        incumplimiento = IncumplimientoReportado(
+            practica=bloqueada, tutor_entidad=fila, descripcion=texto
+        )
+        incumplimiento.full_clean()
+        incumplimiento.save()
+        Alerta.objects.get_or_create(
+            practica=bloqueada, tipo=Alerta.Tipo.INCUMPLIMIENTO, atendida=False
+        )
+    return incumplimiento
 
 
 def _exigir_estudiante_de_la_practica(fila, practica):
