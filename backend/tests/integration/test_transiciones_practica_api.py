@@ -1,14 +1,16 @@
-"""Acción pública de suspensión (RF-13, S7-S9).
+"""Acciones públicas de suspensión y reanudación (RF-13, S7-S9).
 
-``POST /api/v1/practicas/{id}/suspension/`` es un adaptador fino de
-``cambiar_estado_practica``: la ruta fija el destino y exige el origen exacto
-``en_curso`` sobre la fila bloqueada, así que el cliente no elige el estado y
-la ruta no abre el cierre. El cuerpo solo admite ``motivo``.
+``POST /api/v1/practicas/{id}/suspension/`` y ``/reanudacion/`` son adaptadores
+finos de ``cambiar_estado_practica``: cada acción fija su destino y exige el
+origen exacto sobre la fila bloqueada, así que la reanudación no corre desde
+«asignada» ni «en revisión final» —aunque el servicio interno admite
+``asignada → en_curso``— y ninguna de las dos rutas abre el cierre. El cliente
+no elige el estado: el cuerpo solo admite ``motivo``.
 
 Solo el coordinador activo de la carrera de la práctica actúa; la práctica de
 otra carrera y la inexistente responden el mismo 404. Suspender exige un motivo
-no vacío. La respuesta 200 es el envelope de #77 con ``id``, ``estado`` y
-``estado_display``, un origen distinto del exigido es 409
+no vacío; reanudar no lo exige. La respuesta 200 es el envelope de #77 con
+``id``, ``estado`` y ``estado_display``, un origen distinto del exigido es 409
 ``transicion_invalida`` y ningún rechazo escribe estado ni historial.
 """
 
@@ -29,8 +31,10 @@ from apps.usuarios.models import Usuario
 from tests.integration.test_reportes_flujo import FlujoFixturesMixin, crear_usuario
 
 SUSPENSION = "/api/v1/practicas/{}/suspension/"
+REANUDACION = "/api/v1/practicas/{}/reanudacion/"
 RUTAS = {
     "suspension": (SUSPENSION, Practica.Estado.SUSPENDIDA),
+    "reanudacion": (REANUDACION, Practica.Estado.EN_CURSO),
 }
 CAMPOS_RESPUESTA = {"id", "estado", "estado_display"}
 CAMPOS_MUTABLES = {"estado", "motivo_suspension", "motivo_cancelacion"}
@@ -112,6 +116,12 @@ class TransicionesFixturesMixin(FlujoFixturesMixin):
             motivo=MOTIVO_SUSPENSION,
         )
         cls.suspendida_ajena.refresh_from_db()
+
+    def practica_valida(self, accion):
+        """Práctica en el estado de origen que la acción exige."""
+        if accion == "suspension":
+            return self.practica
+        return self.suspendida
 
     def publicar(
         self, usuario, accion, practica=None, cuerpo=None, crudo=None
@@ -258,7 +268,7 @@ class TransicionesFixturesMixin(FlujoFixturesMixin):
 
 
 class TransicionesExitoTests(TransicionesFixturesMixin, TestCase):
-    """La acción válida cambia el estado y agrega una fila con su autor."""
+    """Cada acción válida cambia el estado y agrega una fila con su autor."""
 
     def test_suspender_guarda_estado_motivo_e_historial_del_coordinador(self):
         antes = self.instantanea()
@@ -278,6 +288,43 @@ class TransicionesExitoTests(TransicionesFixturesMixin, TestCase):
             "Cambio de entidad.",
             self.coordinador,
             campo_motivo="motivo_suspension",
+        )
+
+    def test_reanudar_no_exige_motivo(self):
+        antes = self.instantanea()
+
+        respuesta = self.publicar(
+            self.coordinador, "reanudacion", self.suspendida, cuerpo={}
+        )
+
+        self.assertExito(respuesta, self.suspendida, Practica.Estado.EN_CURSO)
+        self.assertEfectos(
+            antes,
+            self.suspendida,
+            Practica.Estado.SUSPENDIDA,
+            Practica.Estado.EN_CURSO,
+            "",
+            self.coordinador,
+        )
+
+    def test_reanudar_conserva_su_motivo_recortado(self):
+        antes = self.instantanea()
+
+        respuesta = self.publicar(
+            self.coordinador,
+            "reanudacion",
+            self.suspendida,
+            cuerpo={"motivo": "  Retomamos el cronograma.  "},
+        )
+
+        self.assertExito(respuesta, self.suspendida, Practica.Estado.EN_CURSO)
+        self.assertEfectos(
+            antes,
+            self.suspendida,
+            Practica.Estado.SUSPENDIDA,
+            Practica.Estado.EN_CURSO,
+            "Retomamos el cronograma.",
+            self.coordinador,
         )
 
 
@@ -314,7 +361,7 @@ class TransicionesCuerpoTests(TransicionesFixturesMixin, TestCase):
                         self.publicar(
                             self.coordinador,
                             accion,
-                            self.practica,
+                            self.practica_valida(accion),
                             cuerpo=cuerpo,
                         ),
                         400,
@@ -340,7 +387,7 @@ class TransicionesCuerpoTests(TransicionesFixturesMixin, TestCase):
                         self.publicar(
                             self.coordinador,
                             accion,
-                            self.practica,
+                            self.practica_valida(accion),
                             cuerpo={"motivo": MOTIVO_VALIDO, campo: "cerrada"},
                         ),
                         400,
@@ -377,7 +424,7 @@ class TransicionesCuerpoTests(TransicionesFixturesMixin, TestCase):
 
 
 class TransicionesOrigenTests(TransicionesFixturesMixin, TestCase):
-    """La acción exige su origen exacto, no cualquier arista del servicio."""
+    """Cada acción exige su origen exacto, no cualquier arista del servicio."""
 
     def test_la_suspension_solo_corre_desde_en_curso(self):
         practicas = (
@@ -390,6 +437,19 @@ class TransicionesOrigenTests(TransicionesFixturesMixin, TestCase):
         for practica in practicas:
             with self.subTest(practica=practica.pk, estado=practica.estado):
                 self.assertOrigenInvalido("suspension", practica)
+
+    def test_la_reanudacion_exige_origen_suspendida(self):
+        """``asignada → en_curso`` es legal en el servicio, no por esta ruta."""
+        practicas = (
+            self.asignada,
+            self.en_revision_final,
+            self.practica,
+            self.cerrada,
+            self.cancelada,
+        )
+        for practica in practicas:
+            with self.subTest(practica=practica.pk, estado=practica.estado):
+                self.assertOrigenInvalido("reanudacion", practica)
 
 
 class TransicionesAlcanceTests(TransicionesFixturesMixin, TestCase):
@@ -452,7 +512,7 @@ class TransicionesAlcanceTests(TransicionesFixturesMixin, TestCase):
                         self.publicar(
                             actor,
                             accion,
-                            self.practica,
+                            self.practica_valida(accion),
                             cuerpo={"motivo": MOTIVO_VALIDO},
                         ),
                         401,
@@ -505,12 +565,12 @@ class TransicionesAlcanceTests(TransicionesFixturesMixin, TestCase):
 
 
 class TransicionesMetodoTests(TransicionesFixturesMixin, TestCase):
-    """La ruta de acción solo acepta ``POST``."""
+    """Las dos rutas de acción solo aceptan ``POST``."""
 
     def test_cada_ruta_solo_responde_a_post(self):
         antes = self.instantanea()
         for accion, (ruta, _) in RUTAS.items():
-            practica = self.practica
+            practica = self.practica_valida(accion)
             cliente = self.cliente(self.coordinador)
             for metodo in ("get", "put", "delete"):
                 with self.subTest(accion=accion, metodo=metodo):
@@ -532,7 +592,7 @@ class TransicionesMetodoTests(TransicionesFixturesMixin, TestCase):
 
 
 class TransicionesSchemaTests(TransicionesFixturesMixin, TestCase):
-    """El contrato OpenAPI publica la ruta POST, su DTO y sus errores."""
+    """El contrato OpenAPI publica las dos rutas POST, su DTO y sus errores."""
 
     @override_settings(DEBUG=True)
     def test_las_tres_rutas_publican_solo_post_y_su_contrato(self):

@@ -21,7 +21,10 @@ from apps.practicas.api import (
     PracticaDetalleView,
     PracticasListaView,
 )
-from apps.practicas.transiciones_api import SuspenderPracticaView
+from apps.practicas.transiciones_api import (
+    ReanudarPracticaView,
+    SuspenderPracticaView,
+)
 from apps.reportes.api import (
     ConfirmarReporteEntidadView,
     DescargaEvidenciaView,
@@ -112,12 +115,17 @@ urlpatterns = [
         InicioPracticaView.as_view(),
         name="practicas-inicio",
     ),
-    # Acción RF-13 de suspensión del coordinador (S7-S9): la ruta fija su destino
-    # y exige el origen exacto; el cierre no se expone.
+    # Acciones RF-13 del coordinador (S7-S9): cada ruta fija su destino y exige
+    # el origen exacto; el cierre no se expone.
     path(
         "api/v1/practicas/<int:practica_id>/suspension/",
         SuspenderPracticaView.as_view(),
         name="practicas-suspension",
+    ),
+    path(
+        "api/v1/practicas/<int:practica_id>/reanudacion/",
+        ReanudarPracticaView.as_view(),
+        name="practicas-reanudacion",
     ),
     # Informe final del tutor de entidad sobre la práctica (RF-08, HU-07).
     path(
