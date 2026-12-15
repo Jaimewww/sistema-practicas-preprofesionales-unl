@@ -43,9 +43,15 @@ Además:
 - **Token de DRF**: es lo más simple, pero un token que no expira contradice RNF-03 y su filtración es una cuenta comprometida indefinidamente; añadir expiración equivale a reescribir lo que simplejwt ya trae.
 - **Sesión de Django**: coincide literalmente con RNF-01 y revoca al instante, pero obliga a CSRF y a cookies en cada cliente de la API, y dificulta probar en Swagger y con `curl`.
 
+## Enmienda: continuidad de la sesión web
+
+La aplicación web usa rutas de sesión separadas. El token de acceso sigue en memoria y el refresh rotatorio se guarda en una cookie `HttpOnly`, `SameSite=Lax` y `Secure` fuera del desarrollo local. El navegador no guarda tokens en `localStorage` ni en `sessionStorage`. Al recargar, la aplicación restaura una sesión válida antes de resolver la ruta; una sesión vencida no se restaura.
+
+Las rutas de sesión verifican el origen permitido y una cabecera dedicada antes de aceptar la cookie. Cerrar sesión revoca el refresh y elimina la cookie. Los clientes que usan JWT con `Authorization: Bearer` y refresh en el cuerpo mantienen su contrato.
+
 ## Consecuencias
 
-- **Positivas**: expiración controlada, sin estado de sesión en el servidor para los accesos, CSRF deja de ser un riesgo para el API y se puede retirar el `csrf_exempt` del PATCH de decisiones al migrar a DRF.
+- **Positivas**: expiración controlada y sin estado de sesión en el servidor para los accesos JWT. Los endpoints Bearer no usan cookies; las rutas nuevas de sesión web tienen sus propios controles contra CSRF.
 - **Negativas o costos**: una dependencia más y las tablas de la lista de bloqueo; el cliente debe guardar el token con cuidado; la revocación del access token espera a su vencimiento (por eso es corto); el refresh con rotación obliga al cliente a guardar el refresh nuevo en cada renovación.
 - **Límites conocidos**: el tope de intentos usa la cache local del proceso, así que con varios procesos el límite efectivo es por proceso (hoy corre uno solo); pasar a una cache compartida (base o Redis) es un cambio de configuración. Las filas de la lista de bloqueo vencidas se limpian con `manage.py flushexpiredtokens`, que aún no está programado.
 - **Verificado** (criterio de #79): los tokens y las contraseñas no aparecen en respuestas ni en logs (`tests/integration/test_auth_seguridad.py`).

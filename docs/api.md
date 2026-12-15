@@ -468,3 +468,20 @@ curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: applicatio
 | `200` + el perfil | — | Token válido de una cuenta activa |
 | `401` | `no_autenticado` | Sin token, token inválido o vencido, o cuenta inactiva o borrada; el cuerpo no distingue la causa |
 | `405` | `method_not_allowed` | Cualquier método distinto de `GET` (`Allow: GET, HEAD, OPTIONS`) |
+
+### 10.2 Sesión persistente del navegador (S2)
+
+Rutas **aditivas** para el frontend. Los clientes que usan JWT con `Authorization: Bearer` y refresh en el cuerpo (§10) no cambian.
+
+| Ruta | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `POST /api/v1/auth/session/` | `{email, password}` | `200`, `data`: `{access}`; el refresh viaja en la cookie `ppp_refresh` |
+| `POST /api/v1/auth/session/refresh/` | — (solo cookie) | `200`, `data`: `{access}`; la cookie se rota y el refresh anterior queda revocado |
+| `POST /api/v1/auth/session/logout/` | — (solo cookie) | `200`, `data: null`; revoca el refresh de la cookie y la borra (idempotente) |
+
+Controles y límites:
+
+- La cookie `ppp_refresh` es `HttpOnly`, `SameSite=Lax`, host-only (sin `Domain`), con `Path=/api/v1/auth/session/` y `Secure` salvo `DEBUG` local por loopback HTTP; dura 30 min (política de refresh de §10). El refresh nunca viaja en el cuerpo ni se guarda en JavaScript.
+- Las tres rutas exigen `Origin` exacto (`CORS_ALLOWED_ORIGINS` o el propio origen de la petición) y la cabecera `X-PPP-Session: 1`; sin ambos responden `403` sin consumir credenciales, rotar ni escribir la cookie. El navegador las llama con credenciales (`withCredentials`); CORS habilita `Access-Control-Allow-Credentials` y `X-PPP-Session` solo en estas rutas, sin encender credenciales globales.
+- Una renovación rechazada no borra la cookie: otra respuesta pudo rotarla. El logout revoca y limpia siempre, aunque se repita o la cookie ya no valga.
+- Al recargar, el frontend restaura una sola vez con la cookie y consulta `GET /me/` antes de aplicar el guard de rol; una sesión válida conserva la URL y su query, y sin cookie válida va a `/login`. No hay sincronización entre pestañas ni soporte cross-site.

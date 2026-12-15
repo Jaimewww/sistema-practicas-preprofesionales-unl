@@ -99,8 +99,10 @@ MIDDLEWARE = [
     "apps.observability.middleware.RequestIdMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     # Antes de CommonMiddleware (APE-006, S2): CorsMiddleware debe ver la
-    # petición antes de que la respuesta se procese o redirija.
-    "corsheaders.middleware.CorsMiddleware",
+    # petición antes de que la respuesta se procese o redirija. La subclase
+    # delega el algoritmo intacto y solo agrega credenciales y `X-PPP-Session`
+    # en las tres rutas de sesión del navegador (S2, T2).
+    "apps.seguridad.sesion_web_cors.SesionWebCorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
