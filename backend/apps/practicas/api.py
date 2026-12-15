@@ -53,6 +53,7 @@ from rest_framework.views import APIView
 
 from apps.actividades.models import (
     MAX_DESCRIPCION_INCUMPLIMIENTO,
+    MENSAJE_DESCRIPCION_INCUMPLIMIENTO_LARGA,
     InformeEstudiante,
 )
 from apps.actividades.services import (
@@ -629,6 +630,7 @@ class IncumplimientoEntradaSerializer(serializers.Serializer):
             "required": "Describa el incumplimiento.",
             "blank": "Describa el incumplimiento.",
             "null": "Describa el incumplimiento.",
+            "max_length": MENSAJE_DESCRIPCION_INCUMPLIMIENTO_LARGA,
         },
     )
 

@@ -308,7 +308,7 @@ Para mostrar pendientes de confirmación, se leen los reportes de las prácticas
 
 | # | Estado | Código | Causa |
 |---|---|---|---|
-| 1 | `400` | — | `descripcion` ausente, en blanco, nula o de más de 2000 caracteres: `errors: {"descripcion": ["Describa el incumplimiento."]}` |
+| 1 | `400` | — | `descripcion` ausente, en blanco o nula: `errors: {"descripcion": ["Describa el incumplimiento."]}`; de más de 2000 caracteres: `errors: {"descripcion": ["La descripción no puede superar 2000 caracteres."]}` |
 | 2 | `401` | `no_autenticado` | Sin JWT |
 | 3 | `403` | `permiso_denegado` | El actor no es tutor de entidad, o no es el tutor de entidad de esa práctica laboral |
 | 4 | `404` | `no_encontrado` | La práctica no existe |

@@ -25,6 +25,7 @@ ALERTAS = "/api/v1/alertas/"
 CAMPOS = {"id", "practica_id", "tutor_entidad_id", "descripcion", "fecha"}
 DESCRIPCION = "El practicante no se presentó a su turno durante tres días."
 MENSAJE_DESCRIPCION = "Describa el incumplimiento."
+MENSAJE_DESCRIPCION_LARGA = "La descripción no puede superar 2000 caracteres."
 
 
 class IncumplimientoFixturesMixin(TutorEntidadFixturesMixin):
@@ -105,10 +106,12 @@ class DescripcionInvalidaTests(IncumplimientoFixturesMixin, TestCase):
     def test_descripcion_de_mas_de_2000_caracteres_responde_400_sin_escribir(self):
         antes = self.escrituras()
 
-        respuesta = self.reportar(self.externo, datos={"descripcion": "x" * 2001})
-
-        self.assertEqual(respuesta.status_code, 400)
-        self.assertIn("descripcion", respuesta.json()["errors"])
+        self.assertRechazo(
+            self.reportar(self.externo, datos={"descripcion": "x" * 2001}),
+            400,
+            "Datos inválidos.",
+            {"descripcion": [MENSAJE_DESCRIPCION_LARGA]},
+        )
         self.assertEqual(self.escrituras(), antes)
 
     def test_descripcion_de_2000_caracteres_se_acepta(self):
