@@ -1,4 +1,4 @@
-import { TestBed } from '@angular/core/testing';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
@@ -22,6 +22,36 @@ const fake = (perfil: Perfil) => ({
   refrescar: () => of(undefined),
   cerrarSesion: () => of(undefined),
 });
+
+function vista<T>(fixture: ComponentFixture<T>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+/** Campo del formulario por su etiqueta visible («Correo», «Contraseña»). */
+function campo<T>(fixture: ComponentFixture<T>, etiqueta: string): HTMLInputElement {
+  const form = vista(fixture).querySelector('form');
+  if (form === null) throw new Error('El formulario de acceso no está en la vista.');
+  const label = [...form.querySelectorAll('label')].find((candidata) =>
+    candidata.textContent?.trim().startsWith(etiqueta),
+  );
+  if (label === undefined) throw new Error(`No hay un campo con la etiqueta «${etiqueta}».`);
+  const id = label.getAttribute('for');
+  const input = (id === null ? null : form.querySelector(`#${id}`)) ?? label.querySelector('input');
+  if (input === null) throw new Error(`La etiqueta «${etiqueta}» no tiene un campo asociado.`);
+  return input as HTMLInputElement;
+}
+
+function escribir<T>(fixture: ComponentFixture<T>, etiqueta: string, valor: string): void {
+  const input = campo(fixture, etiqueta);
+  input.value = valor;
+  input.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+/** Envía el formulario como la persona: el evento `submit` del form real. */
+function enviar<T>(fixture: ComponentFixture<T>): void {
+  vista(fixture).querySelector('form')?.dispatchEvent(new Event('submit'));
+}
 
 async function app(perfil: Perfil, demo = false) {
   TestBed.resetTestingModule();
@@ -119,6 +149,7 @@ describe('S3 demo: guard no rebota', () => {
 
 describe('S4/S5 login real, sesión en memoria y armazón', () => {
   function loginCon(perfil: Perfil) {
+    const posts: { ruta: string; cuerpo: unknown }[] = [];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [App],
@@ -129,15 +160,42 @@ describe('S4/S5 login real, sesión en memoria y armazón', () => {
         {
           provide: ApiClient,
           useValue: {
-            post: (r: string) =>
-              r === '/auth/token/' ? of({ access: 'a1', refresh: 'r1' }) : of(undefined),
+            post: (ruta: string, cuerpo: unknown) => {
+              posts.push({ ruta, cuerpo });
+              return ruta === '/auth/token/' ? of({ access: 'a1', refresh: 'r1' }) : of(undefined);
+            },
             get: () => of(perfil),
           },
         },
       ],
     });
-    return { router: TestBed.inject(Router), sesion: TestBed.inject(SesionService) };
+    return {
+      router: TestBed.inject(Router),
+      sesion: TestBed.inject(SesionService),
+      posts,
+    };
   }
+
+  it('el formulario pide Correo (type email) y manda {email, password} al API', async () => {
+    const { router, posts } = loginCon({ nombre: 'Prueba', rol: 'estudiante' });
+    const fixture = TestBed.createComponent(Login);
+    fixture.detectChanges();
+    expect(campo(fixture, 'Correo').type).toBe('email');
+
+    escribir(fixture, 'Correo', 'ana.torres@example.com');
+    escribir(fixture, 'Contraseña', 'demo-ape006');
+    enviar(fixture);
+    for (let i = 0; i < 20 && router.url !== '/estudiante'; i++)
+      await new Promise((r) => setTimeout(r, 10));
+
+    expect(posts.filter((peticion) => peticion.ruta === '/auth/token/')).toEqual([
+      {
+        ruta: '/auth/token/',
+        cuerpo: { email: 'ana.torres@example.com', password: 'demo-ape006' },
+      },
+    ]);
+    expect(router.url).toBe('/estudiante');
+  });
 
   it('la sesión sobrevive a la navegación y el armazón muestra la cuenta real', async () => {
     const { router, sesion } = loginCon({ nombre: 'Luciana Mendieta', rol: 'estudiante' });
@@ -167,8 +225,9 @@ describe('S4/S5 login real, sesión en memoria y armazón', () => {
     const { router } = loginCon({ nombre: 'Prueba', rol });
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
-    fixture.componentInstance.form.setValue({ usuario: 'u', clave: 'c' });
-    fixture.componentInstance.enviar();
+    escribir(fixture, 'Correo', 'u@example.com');
+    escribir(fixture, 'Contraseña', 'c');
+    enviar(fixture);
     for (let i = 0; i < 20 && router.url !== destino; i++)
       await new Promise((r) => setTimeout(r, 10));
     expect(router.url).toBe(destino);
@@ -178,8 +237,9 @@ describe('S4/S5 login real, sesión en memoria y armazón', () => {
     const { router, sesion } = loginCon({ nombre: 'Analista', rol: 'analista' });
     const fixture = TestBed.createComponent(Login);
     fixture.detectChanges();
-    fixture.componentInstance.form.setValue({ usuario: 'u', clave: 'c' });
-    fixture.componentInstance.enviar();
+    escribir(fixture, 'Correo', 'u@example.com');
+    escribir(fixture, 'Contraseña', 'c');
+    enviar(fixture);
     await new Promise((r) => setTimeout(r, 50));
     fixture.detectChanges();
     expect(router.url).toBe('/');

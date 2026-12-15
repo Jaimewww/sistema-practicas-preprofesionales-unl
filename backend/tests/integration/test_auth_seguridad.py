@@ -169,7 +169,7 @@ class AuthFixturesMixin:
     def tokens(self, usuario):
         respuesta = self.client.post(
             RUTA_OBTENCION,
-            {"username": usuario.username, "password": CLAVE},
+            {"email": usuario.email, "password": CLAVE},
             format="json",
         )
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
@@ -278,7 +278,7 @@ class ObtencionDeTokenTests(AuthFixturesMixin, TestCase):
     def test_las_credenciales_correctas_devuelven_el_par_en_el_envelope(self):
         respuesta = self.client.post(
             RUTA_OBTENCION,
-            {"username": self.estudiante.username, "password": CLAVE},
+            {"email": self.estudiante.email, "password": CLAVE},
             format="json",
         )
 
@@ -321,8 +321,8 @@ class ObtencionDeTokenTests(AuthFixturesMixin, TestCase):
 
     def test_credenciales_incorrectas_responde_401_sin_eco_de_la_clave(self):
         for datos in (
-            {"username": self.estudiante.username, "password": "clave-equivocada"},
-            {"username": "no-existe", "password": CLAVE},
+            {"email": self.estudiante.email, "password": "clave-equivocada"},
+            {"email": "no-existe@example.com", "password": CLAVE},
         ):
             with self.subTest(datos=datos):
                 respuesta = self.client.post(RUTA_OBTENCION, datos, format="json")
@@ -461,7 +461,7 @@ class SinFugasDeSecretosTests(AuthFixturesMixin, TestCase):
     def test_las_respuestas_de_token_no_repiten_la_clave(self):
         obtencion = self.client.post(
             RUTA_OBTENCION,
-            {"username": self.estudiante.username, "password": CLAVE},
+            {"email": self.estudiante.email, "password": CLAVE},
             format="json",
         )
         datos = obtencion.json()["data"]
@@ -479,7 +479,7 @@ class SinFugasDeSecretosTests(AuthFixturesMixin, TestCase):
         with captura_de_logs() as registro:
             datos = self.client.post(
                 RUTA_OBTENCION,
-                {"username": self.estudiante.username, "password": CLAVE},
+                {"email": self.estudiante.email, "password": CLAVE},
                 format="json",
             ).json()["data"]
             self.client.post(
@@ -487,7 +487,7 @@ class SinFugasDeSecretosTests(AuthFixturesMixin, TestCase):
             )
             self.client.post(
                 RUTA_OBTENCION,
-                {"username": self.estudiante.username, "password": "equivocada"},
+                {"email": self.estudiante.email, "password": "equivocada"},
                 format="json",
             )
             self.client.post(RUTA_RENOVACION, {"refresh": "basura"}, format="json")

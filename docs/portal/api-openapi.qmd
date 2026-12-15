@@ -63,9 +63,9 @@ La tabla de errores por código está en [docs/api.md §2](../api.md). El demo c
 
 ```bash
 make run
-# API real: primero un token (usuario de la base) y luego la consulta
+# API real: primero un token con el correo y la contraseña de la cuenta, y luego la consulta
 curl -s -X POST -H 'Content-Type: application/json' \
-  -d '{"username": "estudiante1", "password": "..."}' \
+  -d '{"email": "estudiante1@example.com", "password": "..."}' \
   http://127.0.0.1:8000/api/v1/auth/token/
 curl -H 'Authorization: Bearer <access>' http://127.0.0.1:8000/api/v1/practicas/
 # Demo X-Rol (solo con DEBUG)

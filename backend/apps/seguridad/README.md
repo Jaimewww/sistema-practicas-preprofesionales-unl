@@ -25,7 +25,7 @@ alcance de filas de T019 (`apps/usuarios/permissions.py`).
 
 | Método y ruta | Cuerpo | Respuesta |
 | --- | --- | --- |
-| `POST /api/v1/auth/token/` | `{username, password}` | 200, `data`: `{access, refresh}`; 429 al sexto intento por minuto |
+| `POST /api/v1/auth/token/` | `{email, password}`; `username` se rechaza con 400 y sin tokens | 200, `data`: `{access, refresh}`; 429 al sexto intento por minuto |
 | `POST /api/v1/auth/token/refresh/` | `{refresh}` | 200, `data`: `{access, refresh}`; el refresh enviado queda bloqueado |
 | `POST /api/v1/auth/logout/` | `{refresh}` + access | 200, `data`: `null`; el refresh queda revocado |
 

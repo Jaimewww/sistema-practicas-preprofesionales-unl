@@ -10,6 +10,10 @@ Obtener y renovar son las únicas rutas públicas de la API real (RNF-01 exime e
 login): sin credenciales no hay a dónde pedir el token, así que llevan ``AllowAny``
 explícito. Obtener además tiene tope de intentos (scope ``auth``). El logout exige un
 access vigente: nadie cierra sesiones sin haber iniciado una.
+
+Obtener acepta las credenciales solo por ``email`` y ``password`` (S4); un
+``username`` en el cuerpo es un 400 de validación y no emite tokens. Ver
+``apps.seguridad.serializers.CredencialesSerializer``.
 """
 
 from collections.abc import Callable
@@ -26,6 +30,8 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from apps.seguridad.serializers import CredencialesSerializer
 
 MENSAJE_REFRESH_INVALIDO = "El token de refresco no es válido o ya fue revocado."
 MENSAJE_REFRESH_OBLIGATORIO = "Este campo es obligatorio."
@@ -47,13 +53,6 @@ ParDeTokens = inline_serializer(
         "refresh": serializers.CharField(read_only=True),
     },
 )
-Credenciales = inline_serializer(
-    name="Credenciales",
-    fields={
-        "username": serializers.CharField(),
-        "password": serializers.CharField(style={"input_type": "password"}),
-    },
-)
 Refresco = inline_serializer(
     name="Refresco",
     fields={"refresh": serializers.CharField()},
@@ -62,6 +61,9 @@ Refresco = inline_serializer(
 
 class TokenObtainEnvelopeView(TokenObtainPairView):
     """``POST /api/v1/auth/token/``: credenciales -> ``{access, refresh}``."""
+
+    # ``email`` y ``password``: ``username`` externo se rechaza. Ver el serializer.
+    serializer_class = CredencialesSerializer
 
     # DRF recorre estas secuencias al construir autenticadores y throttles, así
     # que una tupla cumple el mismo contrato que una lista: es el tipo inmutable
@@ -82,11 +84,27 @@ class TokenObtainEnvelopeView(TokenObtainPairView):
 
     @extend_schema(
         summary="Obtener el par de tokens JWT",
-        request=Credenciales,
+        description=(
+            "Identifique la cuenta con `email` y su `password`. `username` no "
+            "es una credencial pública: enviarlo en el cuerpo es un 400 de "
+            "validación y no emite tokens. El correo se resuelve sin distinguir "
+            "mayúsculas y solo si identifica a una única cuenta."
+        ),
+        request=CredencialesSerializer,
         responses={
             200: ParDeTokens,
+            400: OpenApiResponse(
+                description=(
+                    "Falta el correo o la contraseña, o se envió `username` "
+                    "(`Datos inválidos.`). No emite tokens."
+                )
+            ),
             401: OpenApiResponse(
-                description="Credenciales inválidas; el envelope no distingue la causa."
+                description=(
+                    "Credenciales inválidas; el envelope no distingue la causa "
+                    "(correo desconocido, correo ambiguo, cuenta inactiva o "
+                    "contraseña incorrecta)."
+                )
             ),
             429: OpenApiResponse(
                 description=(

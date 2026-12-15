@@ -433,7 +433,7 @@ Método y valores: [ADR 0011](adr/0011-metodo-de-autenticacion-de-la-api.md) (ac
 
 | Ruta | Cuerpo | Respuesta |
 | --- | --- | --- |
-| `POST /api/v1/auth/token/` | `{username, password}` | `200`, `data`: `{access, refresh}` |
+| `POST /api/v1/auth/token/` | `{email, password}`; si el cuerpo incluye `username`, responde `400` sin emitir tokens | `200`, `data`: `{access, refresh}` |
 | `POST /api/v1/auth/token/refresh/` | `{refresh}` | `200`, `data`: `{access, refresh}`; el `refresh` enviado queda inválido (rotación) |
 | `POST /api/v1/auth/logout/` | `{refresh}` + `Authorization: Bearer <access>` | `200`, `data: null`; el `refresh` queda revocado |
 
@@ -451,7 +451,7 @@ Método y valores: [ADR 0011](adr/0011-metodo-de-autenticacion-de-la-api.md) (ac
 
 ```bash
 curl -s -X POST -H 'Content-Type: application/json' \
-  -d '{"username": "estudiante1", "password": "..."}' \
+  -d '{"email": "estudiante1@example.com", "password": "..."}' \
   http://127.0.0.1:8000/api/v1/auth/token/
 curl -s -X POST -H 'Authorization: Bearer <access>' -H 'Content-Type: application/json' \
   -d '{"refresh": "<refresh>"}' http://127.0.0.1:8000/api/v1/auth/logout/
