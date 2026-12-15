@@ -21,7 +21,7 @@
       "name": "env-sumativa",
       "data": {
         "base_url": "http://localhost:8000",
-        "usuario": "ESTUDIANTE_DEMO",
+        "email": "estudiante1@example.com",
         "password": "CLAVE_DE_LA_DEMO",
         "id_practica": "1",
         "id_practica_ayudantia": "2",
@@ -70,7 +70,7 @@
       "parameters": [],
       "body": {
         "mimeType": "application/json",
-        "text": "{\"username\": \"{{ usuario }}\", \"password\": \"{{ password }}\"}"
+        "text": "{\"email\": \"{{ email }}\", \"password\": \"{{ password }}\"}"
       },
       "metaSortKey": 0,
       "settingFollowRedirects": "global",

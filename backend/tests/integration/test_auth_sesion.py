@@ -73,7 +73,9 @@ class SesionBase:
 
     def iniciar_sesion(self, username="estudiante1"):
         respuesta = APIClient().post(
-            TOKEN, {"username": username, "password": CLAVE}, format="json"
+            TOKEN,
+            {"email": f"{username}@example.com", "password": CLAVE},
+            format="json",
         )
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
         return respuesta.json()["data"]
@@ -212,7 +214,9 @@ class CierreDeSesionTests(SesionBase, TestCase):
 class TopeDeIntentosTests(SesionBase, TestCase):
     def pedir(self, clave=CLAVE):
         return self.cliente.post(
-            TOKEN, {"username": "estudiante1", "password": clave}, format="json"
+            TOKEN,
+            {"email": "estudiante1@example.com", "password": clave},
+            format="json",
         )
 
     def test_el_sexto_intento_en_un_minuto_responde_429_con_envelope(self):
@@ -231,7 +235,7 @@ class TopeDeIntentosTests(SesionBase, TestCase):
         for numero in range(5):
             respuesta = self.cliente.post(
                 TOKEN,
-                {"username": "estudiante1", "password": "equivocada"},
+                {"email": "estudiante1@example.com", "password": "equivocada"},
                 format="json",
                 HTTP_X_FORWARDED_FOR=f"10.0.0.{numero}",
             )
@@ -239,7 +243,7 @@ class TopeDeIntentosTests(SesionBase, TestCase):
 
         respuesta = self.cliente.post(
             TOKEN,
-            {"username": "estudiante1", "password": "equivocada"},
+            {"email": "estudiante1@example.com", "password": "equivocada"},
             format="json",
             HTTP_X_FORWARDED_FOR="10.0.0.99",
         )
@@ -304,7 +308,9 @@ class EsquemaYDocsTests(SesionBase, TestCase):
             self.assertEqual(self.cliente.get("/health/").status_code, 200)
             self.assertEqual(
                 self.cliente.post(
-                    TOKEN, {"username": "estudiante1", "password": CLAVE}, format="json"
+                    TOKEN,
+                    {"email": "estudiante1@example.com", "password": CLAVE},
+                    format="json",
                 ).status_code,
                 200,
             )

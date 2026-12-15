@@ -45,22 +45,23 @@
           </div>
         }
 
-        <div class="campo" [class.campo--error]="erroresCampos()['usuario']">
-          <label for="usuario">Usuario</label>
+        <div class="campo" [class.campo--error]="erroresCampos()['email']">
+          <label for="correo">Correo</label>
           <input
-            id="usuario"
-            formControlName="usuario"
-            autocomplete="username"
-            placeholder="jaime.torres"
-            [attr.aria-invalid]="erroresCampos()['usuario'] ? true : null"
-            [attr.aria-describedby]="erroresCampos()['usuario'] ? 'usuario-error' : null"
+            id="correo"
+            formControlName="correo"
+            type="email"
+            autocomplete="email"
+            placeholder="jaime.torres@unl.edu.ec"
+            [attr.aria-invalid]="erroresCampos()['email'] ? true : null"
+            [attr.aria-describedby]="erroresCampos()['email'] ? 'correo-error' : null"
           />
-          @if (erroresCampos()['usuario']?.[0]; as mensajeUsuario) {
-            <p class="campo__mensaje" id="usuario-error">{{ mensajeUsuario }}</p>
+          @if (erroresCampos()['email']?.[0]; as mensajeCorreo) {
+            <p class="campo__mensaje" id="correo-error">{{ mensajeCorreo }}</p>
           }
         </div>
 
-        <div class="campo" [class.campo--error]="erroresCampos()['clave']">
+        <div class="campo" [class.campo--error]="erroresCampos()['password']">
           <label for="clave">Contraseña</label>
           <div class="clave">
             <input
@@ -68,8 +69,8 @@
               formControlName="clave"
               [type]="verClave() ? 'text' : 'password'"
               autocomplete="current-password"
-              [attr.aria-invalid]="erroresCampos()['clave'] ? true : null"
-              [attr.aria-describedby]="erroresCampos()['clave'] ? 'clave-error' : null"
+              [attr.aria-invalid]="erroresCampos()['password'] ? true : null"
+              [attr.aria-describedby]="erroresCampos()['password'] ? 'clave-error' : null"
             />
             <button
               class="ver"
@@ -80,7 +81,7 @@
               {{ verClave() ? 'Ocultar' : 'Ver' }}
             </button>
           </div>
-          @if (erroresCampos()['clave']?.[0]; as mensajeClave) {
+          @if (erroresCampos()['password']?.[0]; as mensajeClave) {
             <p class="campo__mensaje" id="clave-error">{{ mensajeClave }}</p>
           }
         </div>

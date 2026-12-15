@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { DEMO_MODE } from '../core/auth/dashboard.guard';
 import { SesionService } from '../core/auth/sesion.service';
 import { PERIODO, SEMANA_ACTUAL, TOTAL_SEMANAS } from '../core/demo';
@@ -77,6 +78,46 @@ describe('Shell', () => {
     fixture.detectChanges();
     const enlace = vista.querySelector('.usuario__menu a[href="/login"]');
     expect(enlace?.textContent).toBe('Iniciar sesión');
+    expect(vista.querySelector('.usuario__menu')?.textContent).not.toContain('Cerrar sesión');
+  });
+
+  it('en modo real el menú de la cuenta ofrece «Cerrar sesión» y lo delega', async () => {
+    const cerrarSesion = vi.fn(() => of(undefined));
+    TestBed.configureTestingModule({
+      imports: [Shell],
+      providers: [
+        provideRouter([{ path: 'estudiante', component: Pagina, title: 'Tablero · Prácticas UNL' }]),
+        { provide: DEMO_MODE, useValue: false },
+        {
+          provide: SesionService,
+          useValue: {
+            perfil: () => ({ nombre: 'Ada Lovelace', rol: 'estudiante' }),
+            autenticado: () => true,
+            cerrarSesion,
+          },
+        },
+      ],
+    });
+    const router = TestBed.inject(Router);
+    const navegar = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/estudiante');
+    const fixture = TestBed.createComponent(Shell);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const vista = fixture.nativeElement as HTMLElement;
+    (vista.querySelector('.usuario__boton') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const salir = [...vista.querySelectorAll<HTMLElement>('.usuario__menu button')].find(
+      (boton) => boton.textContent?.includes('Cerrar sesión'),
+    );
+    expect(salir).toBeDefined();
+    salir!.click();
+    fixture.detectChanges();
+
+    expect(cerrarSesion).toHaveBeenCalledTimes(1);
+    expect(navegar).toHaveBeenCalledWith(['/login']);
   });
 
   it('el botón de hamburguesa abre y cierra la barra lateral', async () => {

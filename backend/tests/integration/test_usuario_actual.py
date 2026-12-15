@@ -69,7 +69,7 @@ class UsuarioActualTests(TestCase):
         # Seis logins seguidos superan el tope de 5/min: no es lo que se prueba aquí.
         cache.clear()
         respuesta = APIClient().post(
-            TOKEN, {"username": usuario.username, "password": CLAVE}, format="json"
+            TOKEN, {"email": usuario.email, "password": CLAVE}, format="json"
         )
         self.assertEqual(respuesta.status_code, 200, respuesta.content)
         cliente = APIClient()

@@ -16,6 +16,8 @@ function sesionFalsa(error?: ApiError) {
   };
 }
 
+type SesionFalsa = ReturnType<typeof sesionFalsa>;
+
 describe('Login (F-003)', () => {
   async function crear(error?: ApiError) {
     TestBed.configureTestingModule({
@@ -28,17 +30,43 @@ describe('Login (F-003)', () => {
     return fixture;
   }
 
-  function completar(
+  function vista(fixture: Awaited<ReturnType<typeof crear>>) {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  /** Campo del formulario por su etiqueta visible («Correo», «Contraseña»). */
+  function campo(fixture: Awaited<ReturnType<typeof crear>>, etiqueta: string): HTMLInputElement {
+    const form = vista(fixture).querySelector('form');
+    if (form === null) throw new Error('El formulario de acceso no está en la vista.');
+    const label = [...form.querySelectorAll('label')].find((candidata) =>
+      candidata.textContent?.trim().startsWith(etiqueta),
+    );
+    if (label === undefined) throw new Error(`No hay un campo con la etiqueta «${etiqueta}».`);
+    const id = label.getAttribute('for');
+    const input =
+      (id === null ? null : form.querySelector(`#${id}`)) ?? label.querySelector('input');
+    if (input === null) throw new Error(`La etiqueta «${etiqueta}» no tiene un campo asociado.`);
+    return input as HTMLInputElement;
+  }
+
+  function escribir(
     fixture: Awaited<ReturnType<typeof crear>>,
-    usuario = 'jaime.torres',
-    clave = 'demo-ape006',
-  ) {
-    fixture.componentInstance.form.setValue({ usuario, clave });
+    etiqueta: string,
+    valor: string,
+  ): void {
+    const input = campo(fixture, etiqueta);
+    input.value = valor;
+    input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
-  function vista(fixture: Awaited<ReturnType<typeof crear>>) {
-    return fixture.nativeElement as HTMLElement;
+  function completar(
+    fixture: Awaited<ReturnType<typeof crear>>,
+    correo = 'ana.torres@example.com',
+    clave = 'demo-ape006',
+  ) {
+    escribir(fixture, 'Correo', correo);
+    escribir(fixture, 'Contraseña', clave);
   }
 
   function boton(fixture: Awaited<ReturnType<typeof crear>>) {
@@ -46,6 +74,20 @@ describe('Login (F-003)', () => {
   }
 
   afterEach(() => vi.useRealTimers());
+
+  it('pide Correo en un campo type=email y envía correo y contraseña al iniciar sesión', async () => {
+    const fixture = await crear();
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    expect(campo(fixture, 'Correo').type).toBe('email');
+    expect(campo(fixture, 'Contraseña').type).toBe('password');
+
+    completar(fixture, 'ana.torres@example.com');
+    vista(fixture).querySelector('form')?.dispatchEvent(new Event('submit'));
+
+    const sesion = TestBed.inject(SesionService) as unknown as SesionFalsa;
+    expect(sesion.iniciarSesion).toHaveBeenCalledWith('ana.torres@example.com', 'demo-ape006');
+  });
 
   it('429: muestra los segundos del Retry-After y deshabilita el envío hasta cero', async () => {
     vi.useFakeTimers();
@@ -92,7 +134,7 @@ describe('Login (F-003)', () => {
   it('400: muestra el mensaje del campo que rechazó el servidor', async () => {
     const fixture = await crear(
       new ApiError(400, 'validacion', 'Datos inválidos.', {
-        usuario: ['Este campo es obligatorio.'],
+        email: ['Este campo es obligatorio.'],
       }),
     );
     completar(fixture);
