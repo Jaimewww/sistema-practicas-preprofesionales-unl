@@ -14,6 +14,7 @@ import { SesionService } from '../core/auth/sesion.service';
 import { PERIODO, SEMANA_ACTUAL, TOTAL_SEMANAS } from '../core/demo';
 import { accountMenu, ROLES, rolDeUrl, rutaTablero } from './menu-roles';
 import { Mascota } from './mascota';
+import { Notificaciones } from './notificaciones';
 import { Miga, PaginaBanner } from './pagina-banner';
 
 /** Quita el sufijo « · Prácticas UNL» que el título de ruta usa para el <title> del documento. */
@@ -57,7 +58,7 @@ function datosDeLaRuta(raiz: ActivatedRouteSnapshot): DatosRuta {
  */
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, PaginaBanner, Mascota],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, PaginaBanner, Mascota, Notificaciones],
   templateUrl: './shell.html',
   styleUrl: './shell.css',
   host: { '(document:keydown.escape)': 'cerrarMenu()' },
