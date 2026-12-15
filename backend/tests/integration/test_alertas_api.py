@@ -16,7 +16,7 @@ class AlertasApiTests(ConsultaAlertasFixturesMixin, TestCase):
         usuario.save(update_fields=["password"])
         sesion = self.client.post(
             "/api/v1/auth/token/",
-            {"username": usuario.username, "password": PASSWORD},
+            {"email": usuario.email, "password": PASSWORD},
             content_type="application/json",
         )
         self.assertEqual(sesion.status_code, 200)

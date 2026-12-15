@@ -39,7 +39,9 @@ function mensajeDeAcceso(error: ApiError): string {
  *
  * Reactive forms + EstadoUi; 429 con cuenta atrás desde `Retry-After` (el backend
  * la repite en el `detail`), 401/400 con el mensaje del formulario, status 0
- * explicando conexión/CORS. Con éxito, consulta el perfil y navega al tablero de su rol.
+ * explicando conexión/CORS. La cuenta se identifica con el correo y la contraseña
+ * (S1): `{email, password}` en `POST /auth/token/`. Con éxito, consulta el perfil y
+ * navega al tablero de su rol.
  *
  * Visual: artboard `02-panel-marca` aprobado (panel de marca partido). El logo
  * UNL se sirve desde el asset público compartido.
@@ -59,7 +61,7 @@ export class Login {
   readonly verClave = signal(false);
 
   readonly form = inject(NonNullableFormBuilder).group({
-    usuario: ['', Validators.required],
+    correo: ['', Validators.required],
     clave: ['', Validators.required],
   });
 
@@ -89,9 +91,9 @@ export class Login {
     if (this.form.invalid) return;
 
     this.estado.set(cargando());
-    const { usuario, clave } = this.form.getRawValue();
+    const { correo, clave } = this.form.getRawValue();
     this.sesion
-      .iniciarSesion(usuario.trim(), clave)
+      .iniciarSesion(correo.trim(), clave)
       .pipe(switchMap(() => this.sesion.cargarPerfil()))
       .subscribe({
         next: (profile) => {

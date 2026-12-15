@@ -57,9 +57,14 @@ export class SesionService {
     }
   }
 
-  /** POST /auth/token/: credenciales -> par de tokens (S4). */
-  iniciarSesion(usuario: string, clave: string): Observable<void> {
-    return this.api.post<Tokens>('/auth/token/', { username: usuario, password: clave }).pipe(
+  /**
+   * POST /auth/token/: correo y contraseña -> par de tokens (S4, S1).
+   *
+   * El contrato de la API nombra los campos ``email`` y ``password``; el token
+   * sigue siendo el JWT del backend, así que el resto de la sesión no cambia.
+   */
+  iniciarSesion(correo: string, clave: string): Observable<void> {
+    return this.api.post<Tokens>('/auth/token/', { email: correo, password: clave }).pipe(
       tap((tokens) => {
         this.profile.set(null);
         this.guardarPar(tokens);

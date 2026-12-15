@@ -312,7 +312,7 @@ docker compose down                             # apagar (agregar -v borra el vo
 
 <br>
 
-Todas exigen JWT (`POST /api/v1/auth/token/` con usuario y clave) salvo las que se marcan como anónimas. La respuesta usa el envelope universal `{success, message, data, errors, meta}` y los errores llegan con código de máquina.
+Todas exigen JWT (`POST /api/v1/auth/token/` con correo y contraseña) salvo las que se marcan como anónimas. La respuesta usa el envelope universal `{success, message, data, errors, meta}` y los errores llegan con código de máquina.
 
 | Grupo | Rutas |
 | --- | --- |
