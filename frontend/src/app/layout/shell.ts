@@ -144,4 +144,11 @@ export class Shell {
     this.menuAbierto.set(false);
     this.usuarioAbierto.set(false);
   }
+
+  /** Cierra la sesión del navegador (cookie) y vuelve al acceso; el demo no la usa. */
+  cerrarSesion(): void {
+    this.session?.cerrarSesion().subscribe(() => {
+      void this.router.navigate(['/login']);
+    });
+  }
 }

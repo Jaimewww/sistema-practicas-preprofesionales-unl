@@ -82,7 +82,11 @@
               <hr />
             }
             <ul>
-              <li><a routerLink="/login">Iniciar sesión</a></li>
+              @if (demo) {
+                <li><a routerLink="/login">Iniciar sesión</a></li>
+              } @else {
+                <li><button type="button" (click)="cerrarSesion()">Cerrar sesión</button></li>
+              }
             </ul>
           </div>
         }

@@ -25,32 +25,22 @@ La configuración vive en `src/environments/`:
 Con el mock todo funciona sin backend ni login. Con la API real hace falta el
 backend en `:8000`, CORS habilitado para `http://localhost:4200` y una sesión iniciada.
 
-## Autenticación (F-003)
+## Autenticación (F-003, S1-S2)
 
-`core/auth/sesion.service.ts` habla con la API real:
+`core/auth/sesion.service.ts` habla con la API real. El refresh del navegador vive en una cookie `HttpOnly`; el access, solo en memoria:
 
-| Acción                          | Endpoint                             | Qué guarda                        |
-| ------------------------------- | ------------------------------------ | --------------------------------- |
-| `iniciarSesion(usuario, clave)` | `POST /auth/token/`                  | el par `access` + `refresh`       |
-| `cargarPerfil()`                | `GET /me/`                           | el perfil de la cuenta            |
-| `refrescar()`                   | `POST /auth/token/refresh/`          | el par **nuevo**: el refresh rota |
-| `cerrarSesion()`                | `POST /auth/logout/` con `{refresh}` | limpia la sesión local            |
+| Acción                         | Endpoint                                      | Qué queda                                          |
+| ------------------------------ | --------------------------------------------- | -------------------------------------------------- |
+| `iniciarSesion(correo, clave)` | `POST /auth/session/` con `{email, password}` | `access` en memoria + cookie `HttpOnly` de refresh |
+| `cargarPerfil()`               | `GET /me/`                                    | el perfil de la cuenta                             |
+| `refrescar()`                  | `POST /auth/session/refresh/` (cookie)        | `access` nuevo; la cookie rota                     |
+| `cerrarSesion()`               | `POST /auth/session/logout/` (cookie)         | revoca y borra la cookie; limpia la sesión local   |
 
-`authInterceptor` agrega `Authorization: Bearer <access>` y, ante un 401, renueva
-una sola vez con `refrescar()` y repite la petición con el token nuevo. Si el
-refresh también falla, limpia la sesión y deja pasar el error; los endpoints de
-token nunca se reintentan, así que no hay bucles. El login (`features/auth/login/`)
-usa formulario reactivo y `EstadoUi`, muestra la cuenta atrás del 429 (leyendo los
-segundos del `detail`, porque `ApiError` no expone cabeceras) y, después de
-consultar `/me/`, abre el tablero del rol de la cuenta. `/login` vive fuera del
-layout del tablero. En modo real, abrir un tablero sin sesión lleva a `/login`;
-la API sigue siendo responsable de autorizar cada operación.
+`ApiClient.postSesion` es la única vía que envía credenciales (`withCredentials`) y `X-PPP-Session: 1`; el resto de `get`/`post` no cambia. `authInterceptor` agrega `Authorization: Bearer <access>` y, ante un 401, renueva una sola vez con la cookie y repite la petición con el token nuevo. Si el refresh también falla, limpia la sesión y deja pasar el error; las rutas de sesión nunca se reintentan, así que no hay bucles. El login (`features/auth/login/`) usa formulario reactivo y `EstadoUi`, muestra la cuenta atrás del 429 (leyendo los segundos del `detail`, porque `ApiError` no expone cabeceras) y, después de consultar `/me/`, abre el tablero del rol de la cuenta. `/login` vive fuera del layout del tablero. En modo real, abrir un tablero sin sesión lleva a `/login`; la API sigue siendo responsable de autorizar cada operación.
 
-**Dónde viven los tokens:** solo en memoria, en los signals de `SesionService`.
-Nunca `sessionStorage`/`localStorage`: un XSS no puede leer el refresh de un
-almacenamiento persistente. El costo asumido es que **recargar la página pierde
-la sesión** y hay que volver a entrar; con la pestaña abierta, la renovación
-automática mantiene la sesión hasta el vencimiento del refresh (30 min).
+Al recargar una ruta del tablero, el guard espera una única restauración con la cookie y `GET /me/` antes de aplicar el rol: una sesión válida conserva la URL y su query; sin cookie válida va a `/login`. El demo no restaura.
+
+**Dónde viven los tokens:** el access solo en memoria, en un signal de `SesionService`; el refresh en una cookie `HttpOnly` que JavaScript no lee. Nunca `sessionStorage`/`localStorage`: un XSS no obtiene tokens persistentes. La sesión sobrevive a recargar mientras la cookie siga vigente (30 min, rotada en cada renovación).
 
 ## Estructura
 
@@ -62,7 +52,7 @@ automática mantiene la sesión hasta el vencimiento del refresh (30 min).
 | `core/auth/auth.interceptor.ts`                              | Agrega `Authorization: Bearer` y renueva una vez ante 401 | compartido (Jaime) |
 | `core/estado-ui.ts`                                          | `EstadoUi<T>`: inicial, cargando, éxito, vacío, error     | compartido         |
 | `app.config.ts`                                              | `provideHttpClient`, interceptores y elección mock / real | compartido         |
-| `core/auth/sesion.service.ts`, `features/auth/login/`        | Sesión JWT y login                                        | Jaime              |
+| `core/auth/sesion.service.ts`, `features/auth/login/`        | Sesión del navegador y login                              | Jaime              |
 | `features/reportes/reportes.http.ts`                         | Servicio real de reportes                                 | Alejandro          |
 | `features/reportes/registrar-reporte/`, `nuevo-reporte.ts`   | Pantalla E4 y ruta `/reportes/nuevo`                      | Melissa            |
 | `core/errores.ts`                                            | Mensajes por código HTTP y validación                     | Ivett              |

@@ -1,9 +1,10 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideRouter, Router } from '@angular/router';
-import { of } from 'rxjs';
+import { provideRouter, withDisabledInitialNavigation, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { routes } from '../app.routes';
 import { App } from '../app';
+import { ApiError } from '../core/api/envelope';
 import { DEMO_MODE } from '../core/auth/dashboard.guard';
 import { SesionService } from '../core/auth/sesion.service';
 import { ApiClient } from '../core/api/api-client';
@@ -20,6 +21,7 @@ const fake = (perfil: Perfil) => ({
   cargarPerfil: () => of(perfil ?? undefined),
   limpiarSesion: () => undefined,
   refrescar: () => of(undefined),
+  restaurarSesion: () => of(undefined),
   cerrarSesion: () => of(undefined),
 });
 
@@ -154,15 +156,26 @@ describe('S4/S5 login real, sesión en memoria y armazón', () => {
     TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        provideRouter(routes),
+        provideRouter(routes, withDisabledInitialNavigation()),
         provideHttpClient(),
         { provide: DEMO_MODE, useValue: false },
         {
           provide: ApiClient,
           useValue: {
+            postSesion: (ruta: string, cuerpo: unknown) => {
+              posts.push({ ruta, cuerpo });
+              // La carga en frío de estas pruebas no tiene cookie: solo el login
+              // entrega access; la restauración de fondo falla una vez.
+              if (ruta === '/auth/session/refresh/') {
+                return throwError(
+                  () => new ApiError(401, 'no_autenticado', 'La sesión no está iniciada.'),
+                );
+              }
+              return of({ access: 'a1' });
+            },
             post: (ruta: string, cuerpo: unknown) => {
               posts.push({ ruta, cuerpo });
-              return ruta === '/auth/token/' ? of({ access: 'a1', refresh: 'r1' }) : of(undefined);
+              return of(undefined);
             },
             get: () => of(perfil),
           },
@@ -188,12 +201,13 @@ describe('S4/S5 login real, sesión en memoria y armazón', () => {
     for (let i = 0; i < 20 && router.url !== '/estudiante'; i++)
       await new Promise((r) => setTimeout(r, 10));
 
-    expect(posts.filter((peticion) => peticion.ruta === '/auth/token/')).toEqual([
+    expect(posts.filter((peticion) => peticion.ruta === '/auth/session/')).toEqual([
       {
-        ruta: '/auth/token/',
+        ruta: '/auth/session/',
         cuerpo: { email: 'ana.torres@example.com', password: 'demo-ape006' },
       },
     ]);
+    expect(posts.some((peticion) => peticion.ruta === '/auth/token/')).toBe(false);
     expect(router.url).toBe('/estudiante');
   });
 

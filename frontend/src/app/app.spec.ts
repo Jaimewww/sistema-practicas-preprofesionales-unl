@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
+import { of } from 'rxjs';
 import { DEMO_MODE } from './core/auth/dashboard.guard';
 import { SesionService } from './core/auth/sesion.service';
 import { routes } from './app.routes';
@@ -53,7 +54,7 @@ describe('App', () => {
         { provide: DEMO_MODE, useValue: false },
         {
           provide: SesionService,
-          useValue: { perfil: () => profile, autenticado: () => !!profile },
+          useValue: { perfil: () => profile, autenticado: () => !!profile, restaurarSesion: () => of(undefined) },
         },
       ],
     });
