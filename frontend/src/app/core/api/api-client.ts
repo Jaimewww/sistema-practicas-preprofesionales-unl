@@ -24,6 +24,21 @@ export class ApiClient {
     return this.http.post<Envelope<T>>(this.url(ruta), cuerpo).pipe(map(desenvolver));
   }
 
+  /**
+   * POST de las rutas de sesión del navegador (S2/T2): cookie HttpOnly y cabecera
+   * exigida por la API, con credenciales solo en estas rutas.
+   *
+   * El resto de `get`/`post` no cambia: no envían cookies ni `X-PPP-Session`.
+   */
+  postSesion<T>(ruta: string, cuerpo: unknown = {}): Observable<T> {
+    return this.http
+      .post<Envelope<T>>(this.url(ruta), cuerpo, {
+        withCredentials: true,
+        headers: { 'X-PPP-Session': '1' },
+      })
+      .pipe(map(desenvolver));
+  }
+
   private url(ruta: string): string {
     return `${environment.apiBaseUrl}${ruta}`;
   }

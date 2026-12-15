@@ -4,11 +4,20 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { ApiError } from '../api/envelope';
 import { SesionService } from './sesion.service';
 
-/** Endpoints de tokens: renovarlos con el refresh nunca se reintenta (evita el bucle). */
-const RUTAS_DE_TOKEN = ['/auth/token/', '/auth/token/refresh/'];
+/**
+ * Endpoints de sesión: renovarlos con el refresh nunca se reintenta (evita el
+ * bucle). Incluye las rutas del navegador, cuyo refresh lo resuelve la cookie.
+ */
+const RUTAS_SIN_REINTENTO = [
+  '/auth/token/',
+  '/auth/token/refresh/',
+  '/auth/session/',
+  '/auth/session/refresh/',
+  '/auth/session/logout/',
+];
 
 function esRutaDeToken(url: string): boolean {
-  return RUTAS_DE_TOKEN.some((ruta) => url.includes(ruta));
+  return RUTAS_SIN_REINTENTO.some((ruta) => url.includes(ruta));
 }
 
 /** 401 puede llegar ya como `ApiError` (interceptor de errores) o como respuesta HTTP. */
@@ -19,10 +28,10 @@ function esNoAutorizado(error: unknown): boolean {
 
 /**
  * Adjunta `Authorization: Bearer <access>` si hay sesión (S9) y, ante un 401,
- * renueva una sola vez con `SesionService.refrescar()` y repite la petición con
- * el token nuevo. Si el refresh también falla, limpia la sesión y deja pasar el
- * error. Los endpoints de token quedan fuera del reintento: un refresh vencido
- * no puede disparar otro refresh.
+ * renueva una sola vez con `SesionService.refrescar()` (cookie del navegador) y
+ * repite la petición con el token nuevo. Si el refresh también falla, limpia la
+ * sesión y deja pasar el error. Las rutas de sesión quedan fuera del reintento:
+ * un refresh vencido no puede disparar otro refresh.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const sesion = inject(SesionService);

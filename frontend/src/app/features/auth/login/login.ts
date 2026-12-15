@@ -40,7 +40,7 @@ function mensajeDeAcceso(error: ApiError): string {
  * Reactive forms + EstadoUi; 429 con cuenta atrás desde `Retry-After` (el backend
  * la repite en el `detail`), 401/400 con el mensaje del formulario, status 0
  * explicando conexión/CORS. La cuenta se identifica con el correo y la contraseña
- * (S1): `{email, password}` en `POST /auth/token/`. Con éxito, consulta el perfil y
+ * (S1): `{email, password}` en `POST /auth/session/`. Con éxito, consulta el perfil y
  * navega al tablero de su rol.
  *
  * Visual: artboard `02-panel-marca` aprobado (panel de marca partido). El logo
