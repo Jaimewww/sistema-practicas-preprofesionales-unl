@@ -44,6 +44,11 @@ from apps.seguridad.api import (
     TokenObtainEnvelopeView,
     TokenRefreshEnvelopeView,
 )
+from apps.seguridad.sesion_web_api import (
+    SesionWebLoginView,
+    SesionWebLogoutView,
+    SesionWebRefreshView,
+)
 from apps.usuarios.api import UsuarioActualView
 
 urlpatterns = [
@@ -86,6 +91,24 @@ urlpatterns = [
         name="api-v1-auth-token-refresh",
     ),
     path("api/v1/auth/logout/", LogoutView.as_view(), name="api-v1-auth-logout"),
+    # Sesión web persistente del navegador (S2, T2): el refresh vive en una
+    # cookie HttpOnly y estas rutas solo agregan la superficie del navegador;
+    # las rutas JWT del cuerpo de arriba quedan intactas.
+    path(
+        "api/v1/auth/session/",
+        SesionWebLoginView.as_view(),
+        name="api-v1-auth-session",
+    ),
+    path(
+        "api/v1/auth/session/refresh/",
+        SesionWebRefreshView.as_view(),
+        name="api-v1-auth-session-refresh",
+    ),
+    path(
+        "api/v1/auth/session/logout/",
+        SesionWebLogoutView.as_view(),
+        name="api-v1-auth-session-logout",
+    ),
     # Perfil del usuario autenticado para el menú por rol (S7).
     path("api/v1/me/", UsuarioActualView.as_view(), name="api-v1-me"),
     # Endpoints de negocio de /api/v1/ (#78, S2): las tres rutas de prácticas
