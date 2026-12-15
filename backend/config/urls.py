@@ -15,6 +15,7 @@ from apps.auditoria.api import HistorialPracticaView
 from apps.alertas.api import AlertasView
 from apps.carreras.api import ConfiguracionCarreraView
 from apps.practicas.api import (
+    CierrePracticaView,
     InformeExternoView,
     InformeFinalEstudianteView,
     InicioPracticaView,
@@ -174,6 +175,13 @@ urlpatterns = [
         "api/v1/practicas/<int:practica_id>/evaluacion/",
         EvaluacionFinalView.as_view(),
         name="practicas-evaluacion",
+    ),
+    # Cierre condicionado de la práctica (RF-09, #204): solo el coordinador de la
+    # carrera cierra desde «en revisión final» cuando se cumplen los 4 requisitos.
+    path(
+        "api/v1/practicas/<int:practica_id>/cierre/",
+        CierrePracticaView.as_view(),
+        name="practicas-cierre",
     ),
     # Decisión del tutor académico sobre el informe del estudiante: reutiliza C-04
     # con la clave `informe-<id>` que la cola de pendientes publica.

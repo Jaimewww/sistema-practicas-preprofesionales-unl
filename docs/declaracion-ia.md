@@ -144,6 +144,12 @@ Las verificaciones de implementación de #53 y #61 siguen atribuidas a Codex seg
 
 Al integrar `develop`, se conservó la llamada `mostrarPeriodo()` en la plantilla y se mantuvo la regla de mostrar la tarjeta solo en demo.
 
+### Actualización 13/12/2026 — Cierre condicionado de prácticas RF-09 (issue #204)
+
+| Herramienta | Actividad | Alcance (qué hizo la IA / qué revisó el humano) | Revisión |
+| --- | --- | --- | --- |
+| Antigravity (Google DeepMind, asistente de desarrollo) | Servicio de dominio `cerrar_practica`, endpoint real `POST /api/v1/practicas/<id>/cierre/`, pruebas unitarias e integración con OpenAPI y actualización de `docs/api.md` | La IA revisó el issue #204 y el estado de `origin/develop`, propuso el plan de implementación y tras mi aprobación implementó el servicio `cerrar_practica` en `backend/apps/practicas/services.py` (validando horas validadas, informe final del estudiante validado, informe externo sin omitir comunitaria por P-01 y evaluación final), expuso `CierrePracticaView` en `backend/apps/practicas/api.py` y `backend/config/urls.py`, agregó pruebas unitarias e integración sobre el `URLConf` real y documentó la operación y el bloqueo P-01 en `docs/api.md`. Yo solicité la planificación, aprobé el plan e indiqué su implementación. | Ejecución de pruebas unitarias e integración de RF-09 (20/20 OK), verificación de la suite backend completa y revisión del esquema OpenAPI en `/api/v1/schema/`. Revisión del PR y prueba cruzada pendientes. |
+
 **Firma**: Melissa Contento
 
 ---

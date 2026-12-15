@@ -51,7 +51,8 @@ from rest_framework.response import Response
 from rest_framework.settings import api_settings
 from rest_framework.views import APIView
 
-from apps.actividades.models import InformeEstudiante
+from apps.actividades.models import EvaluacionFinal, InformeEstudiante
+from apps.actividades.serializers import EvaluacionFinalSerializer
 from apps.actividades.services import (
     MENSAJE_ESTUDIANTE_INFORME,
     MENSAJE_INFORME_DUPLICADO,
@@ -61,7 +62,11 @@ from apps.actividades.services import (
     ultima_devolucion_informe_estudiante,
 )
 from apps.practicas.models import AsignacionTutor, Practica
-from apps.practicas.services import registrar_inicio_practica
+from apps.practicas.services import (
+    MENSAJE_COORDINADOR_CIERRE,
+    cerrar_practica,
+    registrar_inicio_practica,
+)
 from apps.reportes.api import DevolucionSerializer
 from apps.seguridad.permissions import (
     PermitirPracticaVisible,
@@ -829,4 +834,177 @@ class InformeFinalEstudianteView(SinFilaEs401, APIView):
                     },
                 }
             ).data
+        )
+
+
+MENSAJE_CUERPO_CIERRE = "El cuerpo del cierre debe estar vacío o ser un objeto JSON vacío."
+MENSAJE_CAMPO_NO_ADMITIDO_CIERRE = (
+    "Campo no admitido: el cierre de la práctica no recibe campos."
+)
+MENSAJE_REQUISITOS_CIERRE = (
+    "No se puede cerrar la práctica: faltan requisitos obligatorios."
+)
+
+
+class CierrePracticaEntradaSerializer(serializers.Serializer):
+    """Entrada estricta: no requiere cuerpo y rechaza cualquier clave enviada."""
+
+    def to_internal_value(self, data: object) -> dict:
+        if not isinstance(data, Mapping):
+            raise serializers.ValidationError(
+                {str(api_settings.NON_FIELD_ERRORS_KEY): [MENSAJE_CUERPO_CIERRE]}
+            )
+        sobrantes = sorted(set(data))
+        if sobrantes:
+            raise serializers.ValidationError(
+                {campo: [MENSAJE_CAMPO_NO_ADMITIDO_CIERRE] for campo in sobrantes}
+            )
+        return {}
+
+
+class CierrePracticaSerializer(serializers.Serializer):
+    """Respuesta del cierre: tarjeta de la práctica cerrada y evaluación conservada."""
+
+    id = serializers.BigIntegerField(read_only=True, label="ID")
+    estudiante_id = serializers.IntegerField(read_only=True)
+    tipo = serializers.CharField(read_only=True)
+    subtipo = serializers.CharField(read_only=True)
+    estado = serializers.CharField(read_only=True)
+    horas_requeridas = serializers.IntegerField(read_only=True)
+    evaluacion = EvaluacionFinalSerializer(read_only=True)
+
+
+class CierreNoEnRevisionFinal(APIException):
+    """La práctica no está «en revisión final» (incluye intentos sobre «cerrada»)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "practica_no_en_revision_final"
+
+
+class RequisitosCierreIncompletos(APIException):
+    """Faltan uno o más requisitos obligatorios de RF-09 para cerrar la práctica."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = "requisitos_cierre_incompletos"
+
+
+class CierreSinTraduccion(APIException):
+    """Clave de dominio no prevista: 500 de fallo cerrado, sin exponer detalles."""
+
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    default_detail = "Ocurrió un error inesperado."
+    default_code = "error_interno"
+
+
+CLAVES_FALTANTES_CIERRE = (
+    "horas_validadas",
+    "informe_estudiante",
+    "informe_externo",
+    "evaluacion_final",
+)
+CLAVES_DE_CIERRE = frozenset({"estado", "autor", "practica", *CLAVES_FALTANTES_CIERRE})
+
+
+def _traducir_cierre(error: DjangoValidationError) -> NoReturn:
+    """Traduce el ``ValidationError`` de ``cerrar_practica`` por claves."""
+    mensajes = cast("dict[str, list[str]]", error.message_dict)
+    if set(mensajes) - CLAVES_DE_CIERRE:
+        raise CierreSinTraduccion() from None
+    if "autor" in mensajes:
+        raise PermissionDenied(mensajes["autor"][0]) from None
+    if "practica" in mensajes:
+        raise NotFound(mensajes["practica"][0]) from None
+    if "estado" in mensajes:
+        raise CierreNoEnRevisionFinal(mensajes["estado"][0]) from None
+    faltantes = {
+        clave: mensajes[clave][0]
+        for clave in CLAVES_FALTANTES_CIERRE
+        if clave in mensajes
+    }
+    if faltantes:
+        raise RequisitosCierreIncompletos(
+            detail={"detail": MENSAJE_REQUISITOS_CIERRE, "faltantes": faltantes}
+        ) from None
+    raise CierreSinTraduccion() from None
+
+
+class CierrePracticaView(SinFilaEs401, APIView):
+    """``POST /api/v1/practicas/{id}/cierre/``: cierre condicionado (RF-09, #204).
+
+    Solo el coordinador activo de la carrera de la práctica puede cerrarla cuando
+    está «en revisión final» y cumple los cuatro requisitos obligatorios: horas
+    requeridas validadas, informe final del estudiante validado, informe externo
+    registrado (sin omitirlo en comunitaria por P-01) y evaluación final
+    registrada (conservando su resultado, sea aprobada o no aprobada).
+    """
+
+    permission_classes = (
+        rol_requerido(Usuario.Rol.COORDINADOR, mensaje=MENSAJE_COORDINADOR_CIERRE),
+        PermitirPracticaVisible,
+    )
+
+    def permission_denied(self, request, message=None, code=None) -> NoReturn:
+        denegar = cast("Callable[..., NoReturn]", SinFilaEs401.permission_denied)
+        denegar(self, request, message=message, code=code)
+
+    @extend_schema(
+        summary="Cerrar una práctica en revisión final (RF-09)",
+        request=CierrePracticaEntradaSerializer,
+        responses={
+            200: CierrePracticaSerializer,
+            400: OpenApiResponse(
+                description=(
+                    "Cuerpo malformado o con claves no admitidas: el cierre no "
+                    "recibe campos."
+                )
+            ),
+            401: OpenApiResponse(
+                description="Sin actor autenticado o cuenta inactiva (`no_autenticado`)."
+            ),
+            403: OpenApiResponse(
+                description="El actor no es coordinador (`permiso_denegado`)."
+            ),
+            404: OpenApiResponse(
+                description=(
+                    "La práctica no existe o pertenece a otra carrera "
+                    "(`no_encontrado`); ambos casos responden igual."
+                )
+            ),
+            409: OpenApiResponse(
+                description=(
+                    "La práctica no está «en revisión final» "
+                    "(`practica_no_en_revision_final`, incluido cierre repetido) "
+                    "o faltan requisitos obligatorios "
+                    "(`requisitos_cierre_incompletos` con el detalle de cada "
+                    "requisito en `errors.faltantes`, incluido el bloqueo de "
+                    "modalidad comunitaria por P-01)."
+                )
+            ),
+        },
+    )
+    def post(self, request, practica_id):
+        practica = practicas_visibles_para(request.user).filter(pk=practica_id).first()
+        if practica is None:
+            raise NotFound()
+        self.check_object_permissions(request, practica)
+        entrada = CierrePracticaEntradaSerializer(data=request.data)
+        entrada.is_valid(raise_exception=True)
+        try:
+            cerrada = cerrar_practica(practica=practica, autor=request.user)
+        except DjangoValidationError as error:
+            _traducir_cierre(error)
+        evaluacion = EvaluacionFinal.objects.get(practica_id=cerrada.pk)
+        return Response(
+            CierrePracticaSerializer(
+                {
+                    "id": cerrada.pk,
+                    "estudiante_id": cerrada.estudiante_id,
+                    "tipo": cerrada.tipo,
+                    "subtipo": cerrada.subtipo,
+                    "estado": cerrada.estado,
+                    "horas_requeridas": cerrada.horas_requeridas,
+                    "evaluacion": evaluacion,
+                }
+            ).data,
+            status=status.HTTP_200_OK,
         )

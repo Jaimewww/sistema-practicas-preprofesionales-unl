@@ -16,9 +16,11 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.actividades.models import EvaluacionFinal, InformeEstudiante, InformeFinal
 from apps.auditoria.models import MENSAJE_MOTIVO, HistorialEstado
 from apps.carreras.models import ConfiguracionCarrera
 from apps.practicas.models import Practica
+from apps.reportes.services import horas_practica
 from apps.usuarios.models import Usuario
 
 Estado = Practica.Estado
@@ -303,3 +305,106 @@ def registrar_inicio_practica(*, practica, fecha, autor):
                 raise ValidationError({"fecha": [MENSAJE_FECHA_YA_REGISTRADA]})
         bloqueada.fecha_inicio_real = fecha
     return bloqueada
+
+
+MENSAJE_PRACTICA_CIERRE = "La práctica debe estar guardada para cerrarla."
+MENSAJE_AUTOR_CIERRE = "El autor del cierre debe ser un usuario guardado."
+MENSAJE_COORDINADOR_CIERRE = (
+    "Solo el coordinador activo de la carrera de la práctica puede cerrarla."
+)
+MENSAJE_ESTADO_CIERRE = (
+    "Solo una práctica «en revisión final» puede cerrarse; está en «{estado}»."
+)
+MENSAJE_CIERRE_HORAS = (
+    "Faltan horas validadas para cerrar la práctica "
+    "({validadas} de {requeridas} h)."
+)
+MENSAJE_CIERRE_INFORME_ESTUDIANTE = (
+    "Falta el informe final del estudiante validado para cerrar la práctica."
+)
+MENSAJE_CIERRE_INFORME_EXTERNO = (
+    "Falta el informe externo del tutor de la entidad para cerrar la práctica."
+)
+MENSAJE_CIERRE_INFORME_VINCULACION = (
+    "Falta el informe del proyecto de vinculación para cerrar la práctica "
+    "comunitaria (pendiente de P-01)."
+)
+MENSAJE_CIERRE_EVALUACION = (
+    "Falta la evaluación final del tutor académico para cerrar la práctica."
+)
+
+
+def cerrar_practica(*, practica, autor):
+    """Cierra una práctica en revisión final si cumple todos los requisitos de RF-09.
+
+    Solo el coordinador activo de la carrera de la práctica (leído desde la fila
+    guardada) puede cerrarla, y únicamente desde ``en_revision_final``. Verifica
+    de forma atómica con la fila bloqueada:
+
+    1. 100 % de las horas requeridas validadas (solo reportes «validado»).
+    2. Última versión del informe final del estudiante en estado «validado».
+    3. Informe externo registrado (del tutor de la entidad en laboral; del
+       proyecto de vinculación en comunitaria —sin omitir la condición mientras
+       P-01 siga pendiente).
+    4. Evaluación final registrada (conservando su resultado, sea «aprobada» o
+       «no_aprobada»).
+
+    Si falta uno o más requisitos, lanza ``ValidationError`` indicando cada uno
+    sin modificar el estado ni escribir ``HistorialEstado``. Si todo se cumple,
+    ejecuta ``en_revision_final → cerrada`` mediante ``cambiar_estado_practica``
+    y devuelve la instancia cerrada.
+    """
+    if not getattr(practica, "pk", None):
+        raise ValidationError({"practica": [MENSAJE_PRACTICA_CIERRE]})
+    if not getattr(autor, "pk", None):
+        raise ValidationError({"autor": [MENSAJE_AUTOR_CIERRE]})
+
+    with transaction.atomic():
+        bloqueada = Practica.objects.select_for_update().get(pk=practica.pk)
+        _exigir_coordinador_de(bloqueada, autor, MENSAJE_COORDINADOR_CIERRE)
+        if bloqueada.estado != Estado.EN_REVISION_FINAL:
+            raise ValidationError(
+                {"estado": [MENSAJE_ESTADO_CIERRE.format(estado=bloqueada.estado)]}
+            )
+
+        faltantes: dict[str, list[str]] = {}
+        resumen_horas = horas_practica(bloqueada)
+        if resumen_horas["horas_validadas"] < bloqueada.horas_requeridas:
+            faltantes["horas_validadas"] = [
+                MENSAJE_CIERRE_HORAS.format(
+                    validadas=resumen_horas["horas_validadas"],
+                    requeridas=bloqueada.horas_requeridas,
+                )
+            ]
+
+        ultimo_informe = (
+            InformeEstudiante.objects.filter(practica_id=bloqueada.pk)
+            .order_by("-version")
+            .first()
+        )
+        if (
+            ultimo_informe is None
+            or ultimo_informe.estado != InformeEstudiante.Estado.VALIDADO
+        ):
+            faltantes["informe_estudiante"] = [MENSAJE_CIERRE_INFORME_ESTUDIANTE]
+
+        if not InformeFinal.objects.filter(practica_id=bloqueada.pk).exists():
+            mensaje_externo = (
+                MENSAJE_CIERRE_INFORME_VINCULACION
+                if bloqueada.tipo == Practica.Tipo.COMUNITARIA
+                else MENSAJE_CIERRE_INFORME_EXTERNO
+            )
+            faltantes["informe_externo"] = [mensaje_externo]
+
+        if not EvaluacionFinal.objects.filter(practica_id=bloqueada.pk).exists():
+            faltantes["evaluacion_final"] = [MENSAJE_CIERRE_EVALUACION]
+
+        if faltantes:
+            raise ValidationError(faltantes)
+
+        return cambiar_estado_practica(
+            practica=bloqueada,
+            nuevo_estado=Estado.CERRADA,
+            autor=autor,
+            motivo="",
+        )
