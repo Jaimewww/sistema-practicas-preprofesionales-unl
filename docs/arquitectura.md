@@ -38,7 +38,7 @@ Registro de la decisión de arquitectura y los patrones de diseño del sistema, 
 | Patrón | Decisión | Motivo |
 | --- | --- | --- |
 | **Repository** | Descartado por ahora | El dominio del prototipo es en memoria (`sample_data`); una capa de repositorio sobre diccionarios sería ceremonia sin valor. Al entrar PostgreSQL, el ORM de Django cumple ese rol; si un caso lo exige, se reintroduce solo en el módulo que lo necesite. |
-| **Observer / Signals** | Diferido | Las alertas reales (RF-07) se planifican con un comando programado (cron), todavía no implementado. Cuando el módulo real de alertas entre, las transiciones de estado pueden disparar señales de Django para notificar; no se añade hasta que exista más de un emisor. |
+| **Comando de gestión** | Implementado | `manage.py generar_alertas` evalúa por lote las alertas de plazos y rezago (RF-07), sin introducir una cola ni señales para ese proceso. La ejecución periódica se configura por separado. Véase el [ADR 0006](adr/0006-calculo-de-horas-y-deteccion-de-rezago.md). |
 | **DRF / serializers** | Descartado (MVP) | Decisión de `research.md` (Tema 1): sin API REST completa en el MVP; el API v1 usa `JsonResponse` como `/health/`. Los DTO cubren la parte que un serializer haría. Re-evaluar solo si el producto pide una SPA. |
 
 ## 4. Capas (de afuera hacia adentro)
